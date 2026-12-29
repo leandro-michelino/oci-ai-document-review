@@ -392,3 +392,13 @@ The [acceptance record](e2e_acceptance_notes.md#2026-11-05-live-london-validatio
 ## Document-context budget
 
 `MAX_DOCUMENT_CHARS` defaults to 50,000 and now bounds extracted text, OCR key/value fields and the table-count section together. Text has priority, and remaining space is used for fields and table count. The fixed `Text:` label and prompt instructions are outside this limit. Oversized fields can no longer bypass it, and unused fields are not rendered after the budget is exhausted. The processor records prompt version `2026-12-29.1` for traceability.
+
+## Reviewed deployment and coordination behavior
+
+After applying infrastructure, `scripts/deploy.sh` treats Terraform outputs as authoritative for region, compartment, bucket/namespace, GenAI region, retention and intake prefixes. Operator application settings still come from local configuration. The deployer creates private JSON inventory and extra-variable files in `.deploy/`; values containing spaces, quotes or equals signs no longer depend on INI/key/value reparsing.
+
+Setup emits quoted dotenv/HCL values with private file permissions. Dotenv values containing newlines, NUL or `${...}` interpolation markers are rejected; HCL template markers are escaped. When instance-principal mode replaces the legacy mode, Ansible deletes only its managed `.oci/config` and `.oci/oci_api_key.pem` files.
+
+Workers start only for an existing `UPLOADED` record. An abandoned or duplicate submission cannot recreate a removed case or reopen a reviewed/failed case. Timer importers use their own lease and unique staging paths, and recheck status/tombstones after download. Stale cleanup, retention and failure recording hold the document lease until the mutation finishes. Retry still creates a new child record for a failed document.
+
+The optional case assistant bounds retrieved evidence text using `MAX_DOCUMENT_CHARS`; it validates trimmed questions and HTTPS identity configuration. Restricted-case UI previews redact detected PII consistently across summary, risks, recommendations and grouped item lists. See [security notes](security_notes.md) for the remaining portal access boundary.

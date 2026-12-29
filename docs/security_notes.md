@@ -21,7 +21,7 @@ Current project version: `v0.8.0`
 
 Deployment uses the local OCI profile for Terraform. The VM defaults to `OCI_AUTH=instance_principal`: its Dynamic Group matches the exact instance OCID, Object Storage access is restricted to the application bucket, and Document Understanding/Generative AI grants are scoped to the selected compartment. The default deployment writes `.env` and does not copy the user's API key.
 
-The optional legacy `--vm-api-key-auth` setup flag selects config-file authentication and copies the referenced API key into the VM's private `.oci` directory. Use it only when explicitly approved. Remove obsolete credential files when migrating an existing deployment to instance principals.
+The optional legacy `--vm-api-key-auth` setup flag selects config-file authentication and copies the referenced API key into the VM's private `.oci` directory. Use it only when explicitly approved. During migration to instance principals, Ansible removes the two files it manages, `.oci/config` and `.oci/oci_api_key.pem`; other operator files are outside that cleanup.
 
 The lifecycle service needs a separate root IAM policy for the regional Object Storage service, restricted to the application bucket and required read/delete permissions. Terraform waits 60 seconds for initial propagation by default. Existing centrally managed policies can be used with `create_lifecycle_service_policy=false`; creation requires an appropriately authorized administrator.
 
@@ -87,3 +87,17 @@ The [current acceptance record](e2e_acceptance_notes.md#2026-11-05-live-london-v
 The manual check also rejects absolute paths, parent-directory traversal, backslash paths, duplicate archive members, links, Git submodules and unresolved index entries. Checks read staged regular Git blobs and regular archive members; they never follow a staged link to a workstation file. Findings contain paths and categories only.
 
 Document-review prompts apply a shared `MAX_DOCUMENT_CHARS` budget to extracted text, OCR fields and the table-count section. Instructions and the fixed text label add a small amount outside that budget. This bounds the submitted evidence size; it does not make model output authoritative.
+
+## Full-project review controls
+
+Generated `.env`, Terraform tfvars, deployment inventory and Ansible variable files are private local artifacts. Setup writes configuration with mode `0600`; deployment uses a restrictive umask and JSON files rather than interpolating operator values into INI or Ansible key/value strings. Newlines/NUL and dotenv interpolation markers are rejected in generated dotenv values; HCL template directives are escaped. Application output must never include local credentials or raw deployment state.
+
+The deployed runtime receives its region, compartment, bucket/namespace, GenAI region, retention and intake prefixes from applied Terraform outputs. This prevents stale laptop `.env` values from selecting different cloud resources after a tfvars change.
+
+Restricted-case redaction now also covers detected PII in the risk-review card, priority risk evidence, recommendation list, document-class caption and grouped line-item preview. This remains heuristic detection, with no claim of full anonymization or user-specific portal authorization.
+
+Case-chat evidence text is capped by `MAX_DOCUMENT_CHARS`; chunk labels and prompt instructions add overhead. Questions must contain 3–1200 trimmed characters. Identity issuer and JWKS configuration must use valid HTTPS addresses without embedded credentials, fragments, whitespace or control characters. These local validation checks do not establish an external identity-provider/Gateway deployment.
+
+Per-document leases stay held through stale-state changes, retention deletion and worker failure updates. Importers have a separate intake lease and unique staging names, then recheck case state and deletion tombstones under the document lease before submission. Late duplicate deliveries do not reopen finalized or discarded cases.
+
+Terraform IPv4 ingress validation checks the parsed netmask, rejecting every `/0` representation including host-address forms such as `1.2.3.4/0`. Narrow access remains an operator decision; this control does not make the unauthenticated portal production-ready by itself.

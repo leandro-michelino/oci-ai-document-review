@@ -52,8 +52,8 @@ For each request, the service:
    subject. Missing, malformed, or empty ACLs deny access;
 3. creates retrieval chunks only from the selected record's status, workflow,
    human-review comments, generated analysis, and extracted fields;
-4. ranks those chunks against the question and sends at most six to OCI
-   Generative AI;
+4. ranks those chunks against the question and sends at most six by default to OCI
+   Generative AI, sharing `MAX_DOCUMENT_CHARS` across chunk text;
 5. requires at least one valid evidence citation (`[E1]`, `[E2]`, etc.). An
    answer with no citation or an unknown citation is replaced with a safe
    refusal.
@@ -133,3 +133,9 @@ ODA supports REST-service calls and OAuth backend authentication, but its
 console settings and identity-domain options vary by tenancy. This repository
 therefore supplies the deployable API and contract, rather than pretending to
 provision your ODA instance or its identity application without tenancy access.
+
+## Validation and context limits
+
+Questions are trimmed and must contain 3–1200 characters. The portal uses the same question bounds as the private API. Selected evidence chunks share `MAX_DOCUMENT_CHARS` characters; labels, instructions and the question are additional prompt overhead. This bounds transmitted evidence, not all intermediate metadata construction.
+
+Issuer and JWKS URLs must use HTTPS, with no embedded credentials, fragments, whitespace or control characters. The editable architecture shows evidence retrieval and response validation within the VM, followed by the return through the same Gateway, ODA skill and user session. It does not imply that these external services are provisioned by this repository.

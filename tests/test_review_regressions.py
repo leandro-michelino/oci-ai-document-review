@@ -445,7 +445,10 @@ def test_deploy_reads_case_chat_settings_from_dotenv(tmp_path):
             + '\nprintf "%s\\n" "$CASE_CHAT_API_ENABLED" "$CASE_CHAT_API_PORT" "$CASE_CHAT_OIDC_AUDIENCE"',
         ],
         cwd=tmp_path,
-        env={"PATH": os.environ["PATH"]},
+        env={
+            "PATH": os.environ["PATH"],
+            "ROOT_DIR": str(Path(__file__).resolve().parents[1]),
+        },
         capture_output=True,
         text=True,
         check=True,

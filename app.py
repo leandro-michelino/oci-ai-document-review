@@ -1644,8 +1644,16 @@ def risk_notes_by_priority(record):
 
 def highest_risk_evidence(record) -> str | None:
     for risk in risk_notes_by_priority(record):
-        return format_risk_evidence(risk)
+        return reviewer_preview(record, format_risk_evidence(risk))
     return None
+
+
+def reviewer_preview(record, value: str) -> str:
+    return (
+        redact_preview(value)
+        if record.sensitivity == SensitivityLevel.RESTRICTED
+        else value
+    )
 
 
 def render_risk_review_panel(record) -> None:
@@ -1660,8 +1668,8 @@ def render_risk_review_panel(record) -> None:
         note_html.append(
             '<div class="risk-note">'
             f'<div class="status-strip">{risk_badge(risk.severity)}</div>'
-            f'<div class="risk-note-title">{escape(risk.risk)}</div>'
-            f'<div class="risk-evidence">{escape(format_risk_evidence(risk))}</div>'
+            f'<div class="risk-note-title">{escape(reviewer_preview(record, risk.risk))}</div>'
+            f'<div class="risk-evidence">{escape(reviewer_preview(record, format_risk_evidence(risk)))}</div>'
             "</div>"
         )
     extra_count = len(notes) - len(note_html)
@@ -2234,8 +2242,8 @@ def expense_group_item_rows(records: list[DocumentRecord]) -> list[dict[str, str
             {
                 "File": record.document_name,
                 "Stage": queue_stage(record),
-                "Items / Services": "; ".join(
-                    record.analysis.extracted_fields.line_items[:8]
+                "Items / Services": reviewer_preview(
+                    record, "; ".join(record.analysis.extracted_fields.line_items[:8])
                 ),
             }
         )
@@ -3311,7 +3319,7 @@ def render_analysis_overview(record) -> None:
     )
     render_summary_panel("Executive Summary", summary)
     st.caption(
-        f"Document class: {analysis.document_class} | "
+        f"Document class: {reviewer_preview(record, analysis.document_class)} | "
         f"AI confidence: {confidence_percent(record)}% | "
         f"Extraction confidence: "
         f"{f'{record.extraction_confidence:.0%}' if record.extraction_confidence is not None else 'Not provided'} | "
@@ -3344,7 +3352,7 @@ def render_analysis_overview(record) -> None:
         st.markdown("### Recommendations")
         if analysis.recommendations:
             for item in analysis.recommendations[:5]:
-                st.write(f"- {item}")
+                st.write(f"- {reviewer_preview(record, item)}")
         else:
             st.info("No recommendations found.")
 
@@ -3749,6 +3757,7 @@ def render_case_chat_panel(config, store):
     with st.form("case_chat_form", clear_on_submit=True):
         question = st.text_input(
             "Ask about this document",
+            max_chars=1200,
             placeholder="For example: Why does this case need review?",
             label_visibility="collapsed",
         )
@@ -3756,10 +3765,15 @@ def render_case_chat_panel(config, store):
     if not submitted or not question.strip():
         return
     question = question.strip()
+    if len(question) < 3 or len(question) > 1200:
+        st.warning("Enter a question between 3 and 1200 characters.")
+        return
     history.append({"role": "user", "content": question})
     with st.chat_message("user"):
         st.markdown(question)
-    evidence = CaseEvidenceRetriever(config.case_chat_max_context_chunks).retrieve(
+    evidence = CaseEvidenceRetriever(
+        config.case_chat_max_context_chunks, config.max_document_chars
+    ).retrieve(
         record, question
     )
     with st.chat_message("assistant"):

@@ -1,6 +1,6 @@
 # Component and release review
 
-Reviewed: 2026-11-05. Versions below identify the validated environment, not a claim that every upstream release was adopted. Optional services require their own deployment acceptance.
+Initial cloud/component review: 2026-11-05. Source/diagram follow-up: 2026-12-29. Versions below identify the dated validated environment, not a claim that every upstream release was adopted. Optional services require their own deployment acceptance.
 
 | Component | Finding and project response | Evidence |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Reviewed: 2026-11-05. Versions below identify the validated environment, not a c
 | Streamlit | Tested 1.66.1. AppTest paths are now absolute so tests remain stable with current path resolution. Full local suite includes dashboard workflows. | [2026 release notes](https://docs.streamlit.io/develop/quick-reference/release-notes/2026) |
 | Events / Functions | Reviewed current release streams, including newer managed code-only Functions options. Retained the existing image-based optional Function; fixed foreign-bucket filtering and overlapping prefixes. This optional deployment was not provisioned in the London validation. | [Events](https://docs.oracle.com/en-us/iaas/releasenotes/services/events/index.htm), [Functions](https://docs.oracle.com/en-us/iaas/releasenotes/services/functions/) |
 | FastAPI / OIDC / ODA | Tested FastAPI 0.162 and PyJWT 2.15.1 locally, including default-deny access and evidence checks. ODA, identity provider and API Gateway remain external prerequisites; newer platform features do not constitute configured integration. | [ODA changes](https://docs.oracle.com/en/cloud/paas/digital-assistant/whats-new/), [API Gateway releases](https://docs.oracle.com/en-us/iaas/releasenotes/services/api-gateway/index.htm) |
-| Architecture / banners | Four native draw.io pages cover all 23 declared Terraform resources, including conditional resources; 42 source-backed connections. PNG exports and versioned banner/social-preview assets are generated from repository sources. | [Architecture](architecture_flows.md) |
+| Architecture / banners | Four native draw.io pages cover all 23 declared Terraform resources, including conditional resources; 45 source-backed connections after the full-project rebuild. PNG exports and versioned banner/social-preview assets are generated from repository sources. | [Architecture](architecture_flows.md) |
 
 The real deployment validated local-text and OCR processing through GenAI up to mandatory human review, not unattended business approval, enterprise SSO, ODA or optional Functions acceptance. No real customer documents were used. Raw Terraform state, identifiers, credentials and deployment logs remain excluded from Git.
 
@@ -30,3 +30,14 @@ The [publication check](security_notes.md#publication-controls) inspects staged 
 The November component versions and London results above remain dated evidence. The current follow-up restores the checkout from the same remote, bounds OCR fields within the document-context budget, and strengthens manual publication path/type validation. Prompt traceability advances to `2026-12-29.1`. The processing page, editable draw.io source, PNGs and connection report reflect the shared context budget. No fresh upstream-release, pricing or live cloud validation is implied by this source update.
 
 Local follow-up validation passed 216 tests on Python 3.13 with OCI SDK 2.195.1, Streamlit 1.69.0, Pydantic 2.14.4, FastAPI 0.170.3, PyJWT 2.15.1, pypdf 7.4.2 and pandas 3.1.2. These are observed installed versions, not a new upstream release survey. Terraform constraints and provider lock versions were unchanged.
+
+## Full-project source and deployment review
+
+- Workers, importers, stale cleanup and retention now coordinate through leases until their state changes complete; terminal/deleted cases cannot be reopened by delayed queue deliveries. Intake uses unique staging paths and checks deletion tombstones after downloading.
+- Restricted-case preview redaction covers risk cards, recommendations and grouped items. Case-chat evidence text is bounded, and both entry points enforce trimmed question limits. HTTPS identity URL validation is performed before enabling the optional API configuration.
+- Deployment uses applied Terraform targets and private JSON inventory/variables. Generated config quotes/escapes operator values, rejects injection/interpolation cases and uses mode `0600`. Migration to instance principals removes only playbook-managed legacy credentials.
+- IPv4 ingress validation now rejects noncanonical `/0` forms, not only the literal `0.0.0.0/0`.
+- The Streamlit lower bound is 1.48 because the UI uses button/form `width` support documented in the [1.48 API](https://docs.streamlit.io/1.48.0/develop/api-reference/execution-flow/st.form_submit_button). The complete suite was run with installed Streamlit 1.69.0, not against every intermediate version.
+- Four editable architecture pages represent all 23 resource declarations and 45 source-backed connections. The ODA response/evidence validation is inside the VM, with an explicit return route through the same external channel.
+
+These are source/local checks. The historical November apply/test/destroy remains the live cloud evidence; optional ODA/Functions acceptance and a new deployed acceptance run were not performed in this follow-up.

@@ -37,7 +37,8 @@ These historical ranges use the worksheet's assumed GenAI unit rate, moderate pr
 Generative AI
   Prompt characters + response characters.
   MAX_DOCUMENT_CHARS is shared by extracted text, OCR fields and table count.
-  The fixed text label, instructions, case-chat context and responses add usage.
+  Case-chat evidence text shares the configured character cap.
+  Fixed labels, instructions, questions and responses add usage.
 
 Document Understanding
   Used for images, scanned/image-only PDFs and mixed text/image PDFs.
@@ -201,3 +202,7 @@ https://www.oracle.com/cloud/cloud-native/functions/pricing/
 OCI Always Free reference:
 https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm
 ```
+
+## Duplicate-work controls
+
+Document and intake leases prevent duplicate deliveries from reopening finalized cases. This reduces accidental repeated OCR/model work; it does not establish a measured cost reduction. Case-chat evidence text is bounded separately for each question. Repeated valid questions, explicit retries, model output and prompt instructions still contribute to usage. No new regional quote or billing measurement was obtained during this source review.

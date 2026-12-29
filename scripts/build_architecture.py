@@ -36,6 +36,7 @@ class Architecture:
         self.pages = []
         self.resources = {}
         self.evidence = {}
+        self.relationships = {}
 
     def page(self, slug, title, subtitle):
         d = self.diagram_type(title=title)
@@ -74,6 +75,12 @@ class Architecture:
             kwargs["waypoints"] = route
         edge = d.connect(a, b, label=label, **kwargs)
         self.evidence[edge] = evidence
+        self.relationships[edge] = {
+            "source_label": a.label,
+            "target_label": b.label,
+            "relationship_type": kwargs.get("kind", "solid"),
+            "bidirectional": kwargs.get("both", False),
+        }
         return edge
 
     def save(self):
@@ -96,6 +103,7 @@ class Architecture:
                 f"Diagram resources absent from Terraform: {sorted(unexpected)}"
             )
         report = {
+            "schema_version": 2,
             "toolkit": "Oracle OCI Architecture Diagram Toolkit v24.2",
             "pages": [],
             "declared_resources": sorted(declared),
@@ -122,19 +130,25 @@ class Architecture:
                         raise ValueError("Connector references a missing endpoint")
                     source = self.evidence[cell.get("id")]
                     cell.set("sourceEvidence", source)
-                    connections.append(
-                        {
-                            key: cell.get(key)
-                            for key in (
-                                "id",
-                                "source",
-                                "target",
-                                "value",
-                                "style",
-                                "sourceEvidence",
-                            )
-                        }
+                    connection = {
+                        key: cell.get(key)
+                        for key in (
+                            "id",
+                            "source",
+                            "target",
+                            "value",
+                            "style",
+                            "sourceEvidence",
+                        )
+                    }
+                    connection.update(self.relationships[cell.get("id")])
+                    connection["source_resources"] = self.resources.get(
+                        cell.get("source"), []
                     )
+                    connection["target_resources"] = self.resources.get(
+                        cell.get("target"), []
+                    )
+                    connections.append(connection)
             report["pages"].append(
                 {
                     "id": d.slug,
@@ -174,7 +188,11 @@ def build(skill_dir):
         120,
     )
     worker = d.box(
-        "VM worker pool\nMAX_PARALLEL_JOBS\nLocal source preserved", 620, 210, 260, 120
+        "VM worker pool\nMAX_PARALLEL_JOBS\nLease + UPLOADED gate\nLocal source preserved",
+        620,
+        210,
+        260,
+        120,
     )
     bucket = a.resource(
         d.icon(
@@ -249,14 +267,14 @@ def build(skill_dir):
         110,
     )
     metadata = d.box(
-        "VM-local review data\nJSON + Markdown\nWorkflow + audit + source copy",
+        "VM-local review data\nJSON + Markdown + audit\n30-day default retention\n7-day detected-sensitive override\nLease-protected cleanup",
         740,
         1030,
         260,
         110,
     )
     actions = d.box(
-        "Actions + Reviewed\nHuman approve/reject\nAssignment, comments, retry",
+        "Actions + Reviewed\nHuman approve/reject\nAssignment, comments, retry\nERP handoff: placeholder",
         240,
         1030,
         260,
@@ -270,13 +288,20 @@ def build(skill_dir):
         "app.py:upload_page,render_review_action_panel",
         kind="dashed",
     )
-    a.edge(d, portal, worker, "Queue", "src/job_queue.py:submit_document_processing")
+    a.edge(
+        d,
+        portal,
+        worker,
+        "Queue",
+        "src/job_queue.py:submit_document_processing,_process_document; src/metadata_store.py:document_lease",
+    )
     a.edge(
         d,
         worker,
         bucket,
-        "Upload original; load catalog",
+        "Upload original / read catalog",
         "src/processor.py:process; src/compliance.py:load_compliance_catalog",
+        both=True,
     )
     a.edge(
         d,
@@ -362,14 +387,6 @@ def build(skill_dir):
         exit=(0, 0.5),
         entry=(1, 0.5),
     )
-    d.text(
-        "Retention: VM defaults to 30 days, detected-sensitive data to 7 days. Cloud lifecycle is configured separately.\nERP handoff is a placeholder; no ERP connector is deployed.",
-        240,
-        1200,
-        1260,
-        60,
-        size=13,
-    )
 
     d = a.page(
         "network",
@@ -418,7 +435,7 @@ def build(skill_dir):
             210,
             140,
             parent=public,
-            label="doc-review-app\nOracle Linux 9 | public IPv4",
+            label="doc-review-app\nOracle Linux 9 | public IPv4\nPublic route via IGW",
             label_pos="bottom",
         ),
         "oci_core_instance.app",
@@ -674,8 +691,8 @@ def build(skill_dir):
         "0.0.0.0/0 → IGW",
         "terraform/network.tf:public route_rules",
         exit=(1, 0.5),
-        entry=(1, 1),
-        waypoints=[(900, 660), (900, 900), (370, 900), (370, 440)],
+        entry=(1, 0.75),
+        waypoints=[(900, 660), (900, 900), (370, 900), (370, 432)],
     )
     a.edge(
         d,
@@ -716,14 +733,6 @@ def build(skill_dir):
         exit=(1, 0.5),
         entry=(0, 0.5),
     )
-    d.text(
-        "VM traffic uses the PUBLIC route table (IGW), not the private subnet SGW/NAT routes.\nVM authentication defaults to an exact-instance Dynamic Group and scoped IAM policy. No NSG, load balancer, API Gateway or OIDC provider is created.",
-        440,
-        1320,
-        2000,
-        60,
-        size=14,
-    )
 
     d = a.page(
         "automation",
@@ -743,7 +752,7 @@ def build(skill_dir):
             "Events",
             700,
             300,
-            label="OCI Events\nBucket create-object events",
+            label="OCI Events\nBucket events: all object prefixes",
             label_pos="top",
         ),
         "oci_events_rule.object_intake",
@@ -752,7 +761,7 @@ def build(skill_dir):
         "OCI Functions",
         1000,
         300,
-        label="Intake function\nOnly incoming/ objects",
+        label="Intake function\nFilter: incoming/ objects only\nOCIR image required",
         label_pos="top",
     )
     queue = d.icon(
@@ -763,14 +772,14 @@ def build(skill_dir):
         label_pos="top",
     )
     poller = d.box(
-        "VM systemd timer\npoll_event_queue.py\n60-second default interval",
+        "VM timer | 60s default\npoll_event_queue.py\nIntake lease + unique staging\nMAX_UPLOAD_MB / ETag checks",
         1180,
         600,
         260,
         120,
     )
     worker = d.box(
-        "VM worker pool\nPreserve source; upload portal copy\nContinue document processing",
+        "VM worker pool\nDocument lease + UPLOADED gate\nRecheck tombstone/status\nPreserve source; queue review",
         750,
         600,
         260,
@@ -837,7 +846,7 @@ def build(skill_dir):
         queue,
         poller,
         "Read markers + source",
-        "src/event_intake.py:import_event_queue,import_marker",
+        "src/event_intake.py:import_event_queue,import_marker,_import_source",
         exit=(0.5, 1),
         entry=(0.46, 0),
     )
@@ -845,8 +854,8 @@ def build(skill_dir):
         d,
         poller,
         worker,
-        "Queue processing",
-        "src/event_intake.py:import_marker",
+        "Recheck, then submit",
+        "src/event_intake.py:_import_source; src/job_queue.py:_process_document; src/metadata_store.py:document_lease",
         exit=(0, 0.5),
         entry=(1, 0.5),
     )
@@ -889,19 +898,11 @@ def build(skill_dir):
         entry=(0.85, 1),
         waypoints=[(1560, 935), (1560, 390), (1317, 390)],
     )
-    d.text(
-        "Function application runs in the private subnet shown on the network page. Queue objects also generate bucket events; the function ignores objects outside incoming/.\nFunction image in OCIR and runtime OCI credentials/permissions are prerequisites. Intake downloads enforce MAX_UPLOAD_MB and the event ETag when provided.",
-        240,
-        1080,
-        1450,
-        70,
-        size=13,
-    )
 
     d = a.page(
         "case-assistant",
         "OCI AI Document Review | Optional ODA case assistant",
-        "Read-only application integration. Dashed connectors require external ODA, OAuth, gateway, network and firewall configuration.",
+        "Request above; response below. Dashed paths use external ODA, OAuth and private Gateway prerequisites.",
     )
     user = d.icon("User", 90, 300, label="Authenticated ODA user", label_pos="top")
     oda = d.icon(
@@ -922,57 +923,79 @@ def build(skill_dir):
         "other",
         "Compute VM | CASE_CHAT_API_ENABLED=true",
         1020,
-        170,
-        430,
-        720,
+        160,
+        760,
+        760,
         style_extra="dashed=1;",
     )
     api = d.box(
         "FastAPI case-chat service\nOIDC token + exact case ACL\nPOST /v1/cases/{id}/chat",
-        60,
-        70,
+        40,
+        80,
         300,
-        120,
+        130,
         parent=runtime,
     )
     store = d.box(
-        "Same-case evidence\nJSON analysis + review + comments\nRedacted restricted-case fields\nNo cross-document retrieval",
-        60,
-        430,
+        "Authorized same-case evidence\nBounded JSON + review + comments\nRedacted restricted-case fields\nNo cross-document retrieval",
+        40,
+        360,
         300,
-        150,
+        160,
+        parent=runtime,
+    )
+    answer = d.box(
+        "FastAPI response validation\nAllowed citations or safe refusal\nAnswer + evidence IDs\nNo decision/mutation endpoints",
+        400,
+        360,
+        320,
+        160,
         parent=runtime,
     )
     genai = d.icon(
         "OCI Generative AI",
-        1660,
-        300,
+        1940,
+        305,
         label="OCI Generative AI\nGrounded case answer",
         label_pos="top",
     )
-    answer = d.box(
-        "API response validation\nCited answer or safe refusal\nHuman review remains required\nNo approval / rejection endpoints",
-        1510,
-        610,
-        340,
-        150,
-    )
     d.box(
-        "Gateway backend prerequisites\nPrivate VM route + port 8081\nDefault listener is loopback only\nBind private IP and allow firewall access",
-        570,
+        "External integration prerequisites\nODA + OAuth + private API Gateway\nPrivate route and host firewall to VM :8081",
+        240,
         500,
-        370,
-        160,
+        620,
+        130,
         kind="note",
     )
     d.text(
-        "Default bind: 127.0.0.1:8081\nACL file must be supplied by the operator.",
-        40,
-        620,
-        350,
+        "Default bind: 127.0.0.1:8081\nPrivate listener and ACL supplied by operator.",
+        400,
+        245,
+        320,
         60,
         parent=runtime,
         size=12,
+    )
+    gateway_reply = d.icon(
+        "API Gateway",
+        750,
+        850,
+        label="Same private Gateway\nResponse on existing channel",
+        label_pos="bottom",
+    )
+    oda_reply = d.icon(
+        "Digital Assistant",
+        400,
+        850,
+        label="Same ODA skill\nHuman review remains required",
+        label_pos="bottom",
+    )
+    user_reply = d.icon(
+        "User",
+        90,
+        850,
+        label="Same authenticated user",
+        label_pos="bottom",
     )
     a.edge(
         d,
@@ -987,7 +1010,7 @@ def build(skill_dir):
         d,
         gateway,
         api,
-        "Private backend route :8081",
+        "Private backend :8081",
         "docs/oda_case_chat.md; ansible/playbook.yml:case-chat service",
         kind="dashed",
     )
@@ -995,34 +1018,55 @@ def build(skill_dir):
         d,
         api,
         store,
-        "Authorized case only",
-        "src/case_chat_api.py:chat_about_case",
+        "Load authorized evidence",
+        "src/case_chat_api.py:chat_about_case; src/case_chat.py:CaseEvidenceRetriever",
         exit=(0.5, 1),
         entry=(0.5, 0),
+        both=True,
     )
     a.edge(
         d,
         api,
         genai,
-        "Evidence + question",
+        "Bounded evidence + question",
         "src/case_chat_api.py:chat_about_case; src/genai_client.py:answer_case_question",
     )
     a.edge(
         d,
         genai,
         answer,
-        "Answer validated by API",
+        "Model answer returned to API",
         "src/case_chat_api.py:chat_about_case",
         exit=(0.5, 1),
-        entry=(0.44, 0),
+        entry=(1, 0.5),
+        waypoints=[(1940, 600)],
     )
-    d.text(
-        "ODA, API Gateway and the OIDC provider are NOT created by the project's Terraform.\nThe Streamlit case-chat widget is a separate local demonstration; the portal itself has no built-in user authentication.",
-        300,
-        1020,
-        1600,
-        70,
-        size=14,
+    a.edge(
+        d,
+        answer,
+        gateway_reply,
+        "Validated answer + evidence IDs",
+        "src/case_chat_api.py:chat_about_case; oda/case-review-openapi.yaml",
+        kind="dashed",
+        exit=(0.5, 1),
+        entry=(1, 0.5),
+        waypoints=[(1580, 850)],
+    )
+    a.edge(
+        d,
+        gateway_reply,
+        oda_reply,
+        "Existing response channel",
+        "docs/oda_case_chat.md; oda/case-review-openapi.yaml",
+        kind="dashed",
+    )
+    a.edge(
+        d,
+        oda_reply,
+        user_reply,
+        "Cited answer / safe refusal",
+        "docs/oda_case_chat.md; oda/case-review-openapi.yaml",
+        kind="dashed",
     )
     a.save()
 

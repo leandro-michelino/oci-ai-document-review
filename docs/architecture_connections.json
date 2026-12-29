@@ -1,4 +1,5 @@
 {
+  "schema_version": 2,
   "toolkit": "Oracle OCI Architecture Diagram Toolkit v24.2",
   "pages": [
     {
@@ -12,7 +13,18 @@
           "target": "processing_n17",
           "value": "Authorizes delete lifecycle",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;endArrow=none;edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/object_storage.tf:object_lifecycle_service,lifecycle_policy_propagation"
+          "sourceEvidence": "terraform/object_storage.tf:object_lifecycle_service,lifecycle_policy_propagation",
+          "source_label": "Regional lifecycle service IAM\nRoot policy: this bucket only\n60s IAM propagation wait",
+          "target_label": "Bucket lifecycle\ndocuments/: 30 days by default\ncompliance/ remains outside expiry",
+          "relationship_type": "plain",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_identity_policy.object_lifecycle_service",
+            "time_sleep.lifecycle_policy_propagation"
+          ],
+          "target_resources": [
+            "oci_objectstorage_object_lifecycle_policy.documents_retention"
+          ]
         },
         {
           "id": "processing_n49",
@@ -20,7 +32,13 @@
           "target": "processing_n7",
           "value": "Upload / review",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;dashed=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;",
-          "sourceEvidence": "app.py:upload_page,render_review_action_panel"
+          "sourceEvidence": "app.py:upload_page,render_review_action_panel",
+          "source_label": "Business reviewer",
+          "target_label": "Streamlit portal\nUpload 1\u20135 files\nShared expense/reference",
+          "relationship_type": "dashed",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "processing_n50",
@@ -28,15 +46,29 @@
           "target": "processing_n8",
           "value": "Queue",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;",
-          "sourceEvidence": "src/job_queue.py:submit_document_processing"
+          "sourceEvidence": "src/job_queue.py:submit_document_processing,_process_document; src/metadata_store.py:document_lease",
+          "source_label": "Streamlit portal\nUpload 1\u20135 files\nShared expense/reference",
+          "target_label": "VM worker pool\nMAX_PARALLEL_JOBS\nLease + UPLOADED gate\nLocal source preserved",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "processing_n51",
           "source": "processing_n8",
           "target": "processing_n9",
-          "value": "Upload original; load catalog",
-          "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/processor.py:process; src/compliance.py:load_compliance_catalog"
+          "value": "Upload original / read catalog",
+          "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;startArrow=open;edgeStyle=orthogonalEdgeStyle;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
+          "sourceEvidence": "src/processor.py:process; src/compliance.py:load_compliance_catalog",
+          "source_label": "VM worker pool\nMAX_PARALLEL_JOBS\nLease + UPLOADED gate\nLocal source preserved",
+          "target_label": "Private Object Storage\nOriginals + compliance catalog",
+          "relationship_type": "solid",
+          "bidirectional": true,
+          "source_resources": [],
+          "target_resources": [
+            "oci_objectstorage_bucket.documents"
+          ]
         },
         {
           "id": "processing_n52",
@@ -44,7 +76,17 @@
           "target": "processing_n17",
           "value": "Lifecycle association",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;endArrow=none;edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.36;entryY=0;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/object_storage.tf:documents_retention"
+          "sourceEvidence": "terraform/object_storage.tf:documents_retention",
+          "source_label": "Private Object Storage\nOriginals + compliance catalog",
+          "target_label": "Bucket lifecycle\ndocuments/: 30 days by default\ncompliance/ remains outside expiry",
+          "relationship_type": "plain",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_objectstorage_bucket.documents"
+          ],
+          "target_resources": [
+            "oci_objectstorage_object_lifecycle_policy.documents_retention"
+          ]
         },
         {
           "id": "processing_n53",
@@ -52,7 +94,13 @@
           "target": "processing_n20",
           "value": "Text-native path",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/text_extraction.py:extract_text_locally"
+          "sourceEvidence": "src/text_extraction.py:extract_text_locally",
+          "source_label": "VM worker pool\nMAX_PARALLEL_JOBS\nLease + UPLOADED gate\nLocal source preserved",
+          "target_label": "Local text extraction\nText files / fully text-native PDFs",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "processing_n54",
@@ -60,7 +108,13 @@
           "target": "processing_n21",
           "value": "Analyze object reference",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/document_understanding_client.py:_extract_document_inline"
+          "sourceEvidence": "src/document_understanding_client.py:_extract_document_inline",
+          "source_label": "VM worker pool\nMAX_PARALLEL_JOBS\nLease + UPLOADED gate\nLocal source preserved",
+          "target_label": "Document Understanding\nImages / scans / mixed PDFs\nChunked OCR + text fallback",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "processing_n55",
@@ -68,7 +122,13 @@
           "target": "processing_n37",
           "value": "Local text",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.25;entryY=0;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/processor.py:process"
+          "sourceEvidence": "src/processor.py:process",
+          "source_label": "Local text extraction\nText files / fully text-native PDFs",
+          "target_label": "Document context in worker\nText + OCR fields + table count\nShared character budget\nPrivacy assessment",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "processing_n56",
@@ -76,7 +136,13 @@
           "target": "processing_n37",
           "value": "OCR results via worker",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/processor.py:extract_with_document_understanding"
+          "sourceEvidence": "src/processor.py:extract_with_document_understanding",
+          "source_label": "Document Understanding\nImages / scans / mixed PDFs\nChunked OCR + text fallback",
+          "target_label": "Document context in worker\nText + OCR fields + table count\nShared character budget\nPrivacy assessment",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "processing_n57",
@@ -84,7 +150,13 @@
           "target": "processing_n38",
           "value": "Bounded review context",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/processor.py:process; src/genai_client.py:analyze_document; src/prompts.py:build_extraction_context"
+          "sourceEvidence": "src/processor.py:process; src/genai_client.py:analyze_document; src/prompts.py:build_extraction_context",
+          "source_label": "Document context in worker\nText + OCR fields + table count\nShared character budget\nPrivacy assessment",
+          "target_label": "OCI Generative AI\nGENAI_REGION\nStructured review",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "processing_n58",
@@ -92,7 +164,13 @@
           "target": "processing_n46",
           "value": "Result handled by worker",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.46;entryY=0;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/processor.py:process"
+          "sourceEvidence": "src/processor.py:process",
+          "source_label": "OCI Generative AI\nGENAI_REGION\nStructured review",
+          "target_label": "Worker post-processing\nCompliance catalog overlay\nSafety block \u2192 manual review",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "processing_n59",
@@ -100,7 +178,13 @@
           "target": "processing_n47",
           "value": "Persist review",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/processor.py:process"
+          "sourceEvidence": "src/processor.py:process",
+          "source_label": "Worker post-processing\nCompliance catalog overlay\nSafety block \u2192 manual review",
+          "target_label": "VM-local review data\nJSON + Markdown + audit\n30-day default retention\n7-day detected-sensitive override\nLease-protected cleanup",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "processing_n60",
@@ -108,7 +192,13 @@
           "target": "processing_n48",
           "value": "Review queue",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "app.py:dashboard_page,apply_review_action"
+          "sourceEvidence": "app.py:dashboard_page,apply_review_action",
+          "source_label": "VM-local review data\nJSON + Markdown + audit\n30-day default retention\n7-day detected-sensitive override\nLease-protected cleanup",
+          "target_label": "Actions + Reviewed\nHuman approve/reject\nAssignment, comments, retry\nERP handoff: placeholder",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         }
       ]
     },
@@ -123,7 +213,17 @@
           "target": "network_n134",
           "value": "Matches exact VM identity",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;endArrow=none;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/iam.tf:app_instance.matching_rule"
+          "sourceEvidence": "terraform/iam.tf:app_instance.matching_rule",
+          "source_label": "doc-review-app\nOracle Linux 9 | public IPv4\nPublic route via IGW",
+          "target_label": "Dynamic group\nExact VM OCID",
+          "relationship_type": "plain",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_core_instance.app"
+          ],
+          "target_resources": [
+            "oci_identity_dynamic_group.app_instance"
+          ]
         },
         {
           "id": "network_n137",
@@ -131,7 +231,17 @@
           "target": "network_n135",
           "value": "Policy subject",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;endArrow=none;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/iam.tf:app_instance.statements"
+          "sourceEvidence": "terraform/iam.tf:app_instance.statements",
+          "source_label": "Dynamic group\nExact VM OCID",
+          "target_label": "Runtime policy\nBucket + DU + GenAI\nProject compartment",
+          "relationship_type": "plain",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_identity_dynamic_group.app_instance"
+          ],
+          "target_resources": [
+            "oci_identity_policy.app_instance"
+          ]
         },
         {
           "id": "network_n138",
@@ -139,7 +249,15 @@
           "target": "network_n40",
           "value": "Allowed ingress",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;dashed=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/network.tf:public security list"
+          "sourceEvidence": "terraform/network.tf:public security list",
+          "source_label": "Browser / SSH",
+          "target_label": "IGW",
+          "relationship_type": "dashed",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": [
+            "oci_core_internet_gateway.app"
+          ]
         },
         {
           "id": "network_n139",
@@ -147,7 +265,17 @@
           "target": "network_n14",
           "value": "22 / 8501",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;dashed=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/network.tf:public; terraform/compute.tf:create_vnic_details"
+          "sourceEvidence": "terraform/network.tf:public; terraform/compute.tf:create_vnic_details",
+          "source_label": "IGW",
+          "target_label": "doc-review-app\nOracle Linux 9 | public IPv4\nPublic route via IGW",
+          "relationship_type": "dashed",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_core_internet_gateway.app"
+          ],
+          "target_resources": [
+            "oci_core_instance.app"
+          ]
         },
         {
           "id": "network_n140",
@@ -155,7 +283,17 @@
           "target": "network_n50",
           "value": "security_list_ids",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;endArrow=none;edgeStyle=orthogonalEdgeStyle;exitX=0.12;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/network.tf:public subnet"
+          "sourceEvidence": "terraform/network.tf:public subnet",
+          "source_label": "Public subnet\n10.42.1.0/24 (default)",
+          "target_label": "Public security list\nTCP 22 / 8501: allowed CIDR",
+          "relationship_type": "plain",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_core_subnet.public"
+          ],
+          "target_resources": [
+            "oci_core_security_list.public"
+          ]
         },
         {
           "id": "network_n141",
@@ -163,7 +301,17 @@
           "target": "network_n60",
           "value": "route_table_id",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;endArrow=none;edgeStyle=orthogonalEdgeStyle;exitX=0.74;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/network.tf:public subnet"
+          "sourceEvidence": "terraform/network.tf:public subnet",
+          "source_label": "Public subnet\n10.42.1.0/24 (default)",
+          "target_label": "Public route table",
+          "relationship_type": "plain",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_core_subnet.public"
+          ],
+          "target_resources": [
+            "oci_core_route_table.public"
+          ]
         },
         {
           "id": "network_n142",
@@ -171,7 +319,17 @@
           "target": "network_n82",
           "value": "security_list_ids",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;endArrow=none;edgeStyle=orthogonalEdgeStyle;exitX=0.12;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/network.tf:private subnet"
+          "sourceEvidence": "terraform/network.tf:private subnet",
+          "source_label": "Private subnet\n10.42.2.0/24 (default)",
+          "target_label": "Private security list\nVCN TCP + ICMP; outbound allowed",
+          "relationship_type": "plain",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_core_subnet.private"
+          ],
+          "target_resources": [
+            "oci_core_security_list.private"
+          ]
         },
         {
           "id": "network_n143",
@@ -179,15 +337,35 @@
           "target": "network_n92",
           "value": "route_table_id",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;endArrow=none;edgeStyle=orthogonalEdgeStyle;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/network.tf:private subnet"
+          "sourceEvidence": "terraform/network.tf:private subnet",
+          "source_label": "Private subnet\n10.42.2.0/24 (default)",
+          "target_label": "Private route table",
+          "relationship_type": "plain",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_core_subnet.private"
+          ],
+          "target_resources": [
+            "oci_core_route_table.private"
+          ]
         },
         {
           "id": "network_n144",
           "source": "network_n60",
           "target": "network_n40",
           "value": "0.0.0.0/0 \u2192 IGW",
-          "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=1;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/network.tf:public route_rules"
+          "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;",
+          "sourceEvidence": "terraform/network.tf:public route_rules",
+          "source_label": "Public route table",
+          "target_label": "IGW",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_core_route_table.public"
+          ],
+          "target_resources": [
+            "oci_core_internet_gateway.app"
+          ]
         },
         {
           "id": "network_n145",
@@ -195,7 +373,17 @@
           "target": "network_n114",
           "value": "Regional OSN service CIDR",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/network.tf:private service route"
+          "sourceEvidence": "terraform/network.tf:private service route",
+          "source_label": "Private route table",
+          "target_label": "SGW",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_core_route_table.private"
+          ],
+          "target_resources": [
+            "oci_core_service_gateway.app"
+          ]
         },
         {
           "id": "network_n146",
@@ -203,7 +391,17 @@
           "target": "network_n122",
           "value": "0.0.0.0/0 \u2192 NAT",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/network.tf:private default route"
+          "sourceEvidence": "terraform/network.tf:private default route",
+          "source_label": "Private route table",
+          "target_label": "NAT Gateway",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_core_route_table.private"
+          ],
+          "target_resources": [
+            "oci_core_nat_gateway.app"
+          ]
         },
         {
           "id": "network_n147",
@@ -211,7 +409,15 @@
           "target": "network_n129",
           "value": "Service route",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/network.tf:service_gateway.services"
+          "sourceEvidence": "terraform/network.tf:service_gateway.services",
+          "source_label": "SGW",
+          "target_label": "Oracle Services Network",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_core_service_gateway.app"
+          ],
+          "target_resources": []
         },
         {
           "id": "network_n148",
@@ -219,7 +425,15 @@
           "target": "network_n131",
           "value": "Private-subnet egress",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/network.tf:private default route"
+          "sourceEvidence": "terraform/network.tf:private default route",
+          "source_label": "NAT Gateway",
+          "target_label": "Public destinations",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_core_nat_gateway.app"
+          ],
+          "target_resources": []
         }
       ]
     },
@@ -234,7 +448,13 @@
           "target": "automation_n7",
           "value": "Upload",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;dashed=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/object_storage.tf:object_events_enabled"
+          "sourceEvidence": "terraform/object_storage.tf:object_events_enabled",
+          "source_label": "Trusted producer",
+          "target_label": "Project bucket\nincoming/",
+          "relationship_type": "dashed",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "automation_n43",
@@ -242,7 +462,15 @@
           "target": "automation_n15",
           "value": "createobject",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/events_functions.tf:object_intake.condition"
+          "sourceEvidence": "terraform/events_functions.tf:object_intake.condition",
+          "source_label": "Project bucket\nincoming/",
+          "target_label": "OCI Events\nBucket events: all object prefixes",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": [
+            "oci_events_rule.object_intake"
+          ]
         },
         {
           "id": "automation_n44",
@@ -250,7 +478,15 @@
           "target": "automation_n19",
           "value": "FAAS action",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/events_functions.tf:object_intake.actions"
+          "sourceEvidence": "terraform/events_functions.tf:object_intake.actions",
+          "source_label": "OCI Events\nBucket events: all object prefixes",
+          "target_label": "Intake function\nFilter: incoming/ objects only\nOCIR image required",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_events_rule.object_intake"
+          ],
+          "target_resources": []
         },
         {
           "id": "automation_n45",
@@ -258,7 +494,13 @@
           "target": "automation_n29",
           "value": "Write queue marker",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "functions/object_intake/func.py:handler"
+          "sourceEvidence": "functions/object_intake/func.py:handler",
+          "source_label": "Intake function\nFilter: incoming/ objects only\nOCIR image required",
+          "target_label": "Same project bucket\nevent-queue/ JSON markers",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "automation_n46",
@@ -266,15 +508,27 @@
           "target": "automation_n37",
           "value": "Read markers + source",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.46;entryY=0;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/event_intake.py:import_event_queue,import_marker"
+          "sourceEvidence": "src/event_intake.py:import_event_queue,import_marker,_import_source",
+          "source_label": "Same project bucket\nevent-queue/ JSON markers",
+          "target_label": "VM timer | 60s default\npoll_event_queue.py\nIntake lease + unique staging\nMAX_UPLOAD_MB / ETag checks",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "automation_n47",
           "source": "automation_n37",
           "target": "automation_n38",
-          "value": "Queue processing",
+          "value": "Recheck, then submit",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/event_intake.py:import_marker"
+          "sourceEvidence": "src/event_intake.py:_import_source; src/job_queue.py:_process_document; src/metadata_store.py:document_lease",
+          "source_label": "VM timer | 60s default\npoll_event_queue.py\nIntake lease + unique staging\nMAX_UPLOAD_MB / ETag checks",
+          "target_label": "VM worker pool\nDocument lease + UPLOADED gate\nRecheck tombstone/status\nPreserve source; queue review",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "automation_n48",
@@ -282,7 +536,13 @@
           "target": "automation_n39",
           "value": "Analysis + review record",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/processor.py:process"
+          "sourceEvidence": "src/processor.py:process",
+          "source_label": "VM worker pool\nDocument lease + UPLOADED gate\nRecheck tombstone/status\nPreserve source; queue review",
+          "target_label": "Review queue\nJSON + report + human decision\nExternal incoming object retained",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
           "id": "automation_n49",
@@ -290,7 +550,17 @@
           "target": "automation_n41",
           "value": "Policy subject",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;endArrow=none;edgeStyle=orthogonalEdgeStyle;",
-          "sourceEvidence": "terraform/events_functions.tf:object_intake_function policy"
+          "sourceEvidence": "terraform/events_functions.tf:object_intake_function policy",
+          "source_label": "Dynamic group\nExact intake function OCID\nResource principal",
+          "target_label": "Bucket-scoped IAM policy\nManage objects in project bucket\nHome-region IAM provider",
+          "relationship_type": "plain",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_identity_dynamic_group.object_intake_function"
+          ],
+          "target_resources": [
+            "oci_identity_policy.object_intake_function"
+          ]
         },
         {
           "id": "automation_n50",
@@ -298,7 +568,15 @@
           "target": "automation_n19",
           "value": "Matches function OCID",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;endArrow=none;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.15;entryY=1;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/events_functions.tf:object_intake_function.matching_rule"
+          "sourceEvidence": "terraform/events_functions.tf:object_intake_function.matching_rule",
+          "source_label": "Dynamic group\nExact intake function OCID\nResource principal",
+          "target_label": "Intake function\nFilter: incoming/ objects only\nOCIR image required",
+          "relationship_type": "plain",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_identity_dynamic_group.object_intake_function"
+          ],
+          "target_resources": []
         },
         {
           "id": "automation_n51",
@@ -306,7 +584,15 @@
           "target": "automation_n29",
           "value": "Bucket object permissions",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;endArrow=none;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.85;entryY=1;entryDx=0;entryDy=0;",
-          "sourceEvidence": "terraform/events_functions.tf:object_intake_function.statements"
+          "sourceEvidence": "terraform/events_functions.tf:object_intake_function.statements",
+          "source_label": "Bucket-scoped IAM policy\nManage objects in project bucket\nHome-region IAM provider",
+          "target_label": "Same project bucket\nevent-queue/ JSON markers",
+          "relationship_type": "plain",
+          "bidirectional": false,
+          "source_resources": [
+            "oci_identity_policy.object_intake_function"
+          ],
+          "target_resources": []
         }
       ]
     },
@@ -316,52 +602,130 @@
       "layout_warnings": [],
       "connections": [
         {
-          "id": "case-assistant_n45",
+          "id": "case-assistant_n73",
           "source": "case-assistant_n3",
           "target": "case-assistant_n7",
           "value": "Question + linked identity",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;dashed=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "docs/oda_case_chat.md; oda/case-review-openapi.yaml"
+          "sourceEvidence": "docs/oda_case_chat.md; oda/case-review-openapi.yaml",
+          "source_label": "Authenticated ODA user",
+          "target_label": "Oracle Digital Assistant\nSkill + OAuth account linking",
+          "relationship_type": "dashed",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
-          "id": "case-assistant_n46",
+          "id": "case-assistant_n74",
           "source": "case-assistant_n7",
           "target": "case-assistant_n18",
           "value": "Bearer token",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;dashed=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "docs/oda_case_chat.md"
+          "sourceEvidence": "docs/oda_case_chat.md",
+          "source_label": "Oracle Digital Assistant\nSkill + OAuth account linking",
+          "target_label": "Private API Gateway\nCustomer-managed prerequisite",
+          "relationship_type": "dashed",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
-          "id": "case-assistant_n47",
+          "id": "case-assistant_n75",
           "source": "case-assistant_n18",
           "target": "case-assistant_n32",
-          "value": "Private backend route :8081",
+          "value": "Private backend :8081",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;dashed=1;edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;exitDx=0;exitDy=0;",
-          "sourceEvidence": "docs/oda_case_chat.md; ansible/playbook.yml:case-chat service"
+          "sourceEvidence": "docs/oda_case_chat.md; ansible/playbook.yml:case-chat service",
+          "source_label": "Private API Gateway\nCustomer-managed prerequisite",
+          "target_label": "FastAPI case-chat service\nOIDC token + exact case ACL\nPOST /v1/cases/{id}/chat",
+          "relationship_type": "dashed",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
-          "id": "case-assistant_n48",
+          "id": "case-assistant_n76",
           "source": "case-assistant_n32",
           "target": "case-assistant_n33",
-          "value": "Authorized case only",
-          "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/case_chat_api.py:chat_about_case"
+          "value": "Load authorized evidence",
+          "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;startArrow=open;edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;",
+          "sourceEvidence": "src/case_chat_api.py:chat_about_case; src/case_chat.py:CaseEvidenceRetriever",
+          "source_label": "FastAPI case-chat service\nOIDC token + exact case ACL\nPOST /v1/cases/{id}/chat",
+          "target_label": "Authorized same-case evidence\nBounded JSON + review + comments\nRedacted restricted-case fields\nNo cross-document retrieval",
+          "relationship_type": "solid",
+          "bidirectional": true,
+          "source_resources": [],
+          "target_resources": []
         },
         {
-          "id": "case-assistant_n49",
+          "id": "case-assistant_n77",
           "source": "case-assistant_n32",
-          "target": "case-assistant_n34",
-          "value": "Evidence + question",
+          "target": "case-assistant_n35",
+          "value": "Bounded evidence + question",
           "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;entryX=0;entryY=0.5;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/case_chat_api.py:chat_about_case; src/genai_client.py:answer_case_question"
+          "sourceEvidence": "src/case_chat_api.py:chat_about_case; src/genai_client.py:answer_case_question",
+          "source_label": "FastAPI case-chat service\nOIDC token + exact case ACL\nPOST /v1/cases/{id}/chat",
+          "target_label": "OCI Generative AI\nGrounded case answer",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         },
         {
-          "id": "case-assistant_n50",
+          "id": "case-assistant_n78",
+          "source": "case-assistant_n35",
+          "target": "case-assistant_n34",
+          "value": "Model answer returned to API",
+          "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;",
+          "sourceEvidence": "src/case_chat_api.py:chat_about_case",
+          "source_label": "OCI Generative AI\nGrounded case answer",
+          "target_label": "FastAPI response validation\nAllowed citations or safe refusal\nAnswer + evidence IDs\nNo decision/mutation endpoints",
+          "relationship_type": "solid",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
+        },
+        {
+          "id": "case-assistant_n79",
           "source": "case-assistant_n34",
-          "target": "case-assistant_n42",
-          "value": "Answer validated by API",
-          "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;edgeStyle=orthogonalEdgeStyle;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.44;entryY=0;entryDx=0;entryDy=0;",
-          "sourceEvidence": "src/case_chat_api.py:chat_about_case"
+          "target": "case-assistant_n45",
+          "value": "Validated answer + evidence IDs",
+          "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;dashed=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;",
+          "sourceEvidence": "src/case_chat_api.py:chat_about_case; oda/case-review-openapi.yaml",
+          "source_label": "FastAPI response validation\nAllowed citations or safe refusal\nAnswer + evidence IDs\nNo decision/mutation endpoints",
+          "target_label": "Same private Gateway\nResponse on existing channel",
+          "relationship_type": "dashed",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
+        },
+        {
+          "id": "case-assistant_n80",
+          "source": "case-assistant_n45",
+          "target": "case-assistant_n58",
+          "value": "Existing response channel",
+          "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;dashed=1;edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;",
+          "sourceEvidence": "docs/oda_case_chat.md; oda/case-review-openapi.yaml",
+          "source_label": "Same private Gateway\nResponse on existing channel",
+          "target_label": "Same ODA skill\nHuman review remains required",
+          "relationship_type": "dashed",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
+        },
+        {
+          "id": "case-assistant_n81",
+          "source": "case-assistant_n58",
+          "target": "case-assistant_n69",
+          "value": "Cited answer / safe refusal",
+          "style": "html=1;endArrow=open;endFill=0;startFill=0;rounded=0;endSize=6;startSize=6;strokeColor=#312D2A;fontSize=10;fontColor=#312D2A;labelBackgroundColor=#FFFFFF;fontFamily=Oracle Sans,Arial,Helvetica,sans-serif;dashed=1;edgeStyle=orthogonalEdgeStyle;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;",
+          "sourceEvidence": "docs/oda_case_chat.md; oda/case-review-openapi.yaml",
+          "source_label": "Same ODA skill\nHuman review remains required",
+          "target_label": "Same authenticated user",
+          "relationship_type": "dashed",
+          "bidirectional": false,
+          "source_resources": [],
+          "target_resources": []
         }
       ]
     }

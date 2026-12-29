@@ -13,6 +13,7 @@ def test_all_native_pages_have_valid_connectors_and_cover_terraform():
         ROOT / "docs/assets/oci-ai-document-review-architecture.drawio"
     ).getroot()
     report = json.loads((ROOT / "docs/architecture_connections.json").read_text())
+    assert report["schema_version"] == 2
     declared = set()
     for path in (ROOT / "terraform").glob("*.tf"):
         declared.update(
@@ -42,8 +43,73 @@ def test_all_native_pages_have_valid_connectors_and_cover_terraform():
                 edge.get("sourceEvidence"),
             ):
                 assert (ROOT / name).is_file(), name
+        byedge = {c["id"]: c for c in page_report["connections"]}
+        for edge in edges:
+            evidence = byedge[edge.get("id")]
+            assert evidence["source_label"] and evidence["target_label"]
+            assert evidence["relationship_type"] in {"plain", "solid", "dashed"}
+            for end in ("source", "target"):
+                assert (
+                    evidence[f"{end}_resources"]
+                    == byid[edge.get(end)].get("resourceRefs", "").split()
+                )
     assert represented == declared == set(report["declared_resources"])
     assert report["unrepresented_resources"] == []
+
+
+def test_network_associations_and_route_next_hops_match_terraform():
+    report = json.loads((ROOT / "docs/architecture_connections.json").read_text())
+    connections = next(p for p in report["pages"] if p["id"] == "network")[
+        "connections"
+    ]
+    required = {
+        ("oci_core_subnet.public", "oci_core_route_table.public", "plain"),
+        ("oci_core_subnet.public", "oci_core_security_list.public", "plain"),
+        ("oci_core_subnet.private", "oci_core_route_table.private", "plain"),
+        ("oci_core_subnet.private", "oci_core_security_list.private", "plain"),
+        ("oci_core_route_table.public", "oci_core_internet_gateway.app", "solid"),
+        ("oci_core_route_table.private", "oci_core_nat_gateway.app", "solid"),
+        ("oci_core_route_table.private", "oci_core_service_gateway.app", "solid"),
+    }
+    actual = {
+        (source, target, c["relationship_type"])
+        for c in connections
+        for source in c["source_resources"]
+        for target in c["target_resources"]
+    }
+    assert required <= actual
+    assert (
+        "oci_core_route_table.public",
+        "oci_core_service_gateway.app",
+        "solid",
+    ) not in actual
+
+
+def test_oda_validation_runs_inside_vm_and_has_a_complete_response_path():
+    root = ET.parse(
+        ROOT / "docs/assets/oci-ai-document-review-architecture.drawio"
+    ).getroot()
+    page = next(p for p in root.findall("diagram") if p.get("id") == "case-assistant")
+    cells = {c.get("id"): c for c in page.findall(".//mxCell")}
+    validation = next(
+        c for c in cells.values() if "FastAPI response validation" in c.get("value", "")
+    )
+    assert "Compute VM" in cells[validation.get("parent")].get("value")
+    report = json.loads((ROOT / "docs/architecture_connections.json").read_text())
+    connections = next(p for p in report["pages"] if p["id"] == "case-assistant")[
+        "connections"
+    ]
+    model_reply = next(
+        c for c in connections if c["value"] == "Model answer returned to API"
+    )
+    assert model_reply["target"] == validation.get("id")
+    reply = next(c for c in connections if c["source"] == validation.get("id"))
+    assert reply["relationship_type"] == "dashed"
+    assert "Same private Gateway" in reply["target_label"]
+    oda = next(c for c in connections if c["source"] == reply["target"])
+    assert "Same ODA skill" in oda["target_label"]
+    user = next(c for c in connections if c["source"] == oda["target"])
+    assert user["target_label"] == "Same authenticated user"
 
 
 def test_explicit_connector_segments_are_orthogonal():

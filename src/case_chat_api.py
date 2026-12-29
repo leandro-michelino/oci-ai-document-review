@@ -7,7 +7,7 @@ from functools import lru_cache
 import jwt
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from src.case_chat import (
     NO_ANSWER, CaseAccessPolicy, CaseEvidenceRetriever, answer_has_valid_citations,
@@ -26,6 +26,11 @@ app = FastAPI(title="OCI AI Document Review Case Chat API", docs_url=None, redoc
 
 class CaseQuestion(BaseModel):
     question: str = Field(min_length=3, max_length=1200)
+
+    @field_validator("question", mode="before")
+    @classmethod
+    def strip_question(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class CaseAnswer(BaseModel):
@@ -87,7 +92,9 @@ def chat_about_case(
         record = store.load(document_id)
     except (FileNotFoundError, ValueError) as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Case not found") from exc
-    evidence = CaseEvidenceRetriever(config.case_chat_max_context_chunks).retrieve(record, payload.question)
+    evidence = CaseEvidenceRetriever(
+        config.case_chat_max_context_chunks, getattr(config, "max_document_chars", 50000)
+    ).retrieve(record, payload.question)
     if not evidence:
         return CaseAnswer(answer=NO_ANSWER, evidence_ids=[])
     try:

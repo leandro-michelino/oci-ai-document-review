@@ -183,6 +183,16 @@
           key_file={{ app_dir }}/.oci/oci_api_key.pem
       when: oci_auth == "config_file"
 
+    - name: Remove managed legacy API credentials in instance-principal mode
+      ansible.builtin.file:
+        path: "{{ app_dir }}/.oci/{{ item }}"
+        state: absent
+      loop:
+        - config
+        - oci_api_key.pem
+      when: oci_auth == "instance_principal"
+      no_log: true
+
     - name: Create data directories
       ansible.builtin.file:
         path: "{{ app_dir }}/{{ item }}"

@@ -2,7 +2,7 @@
 
 ![OCI AI Document Review banner](docs/assets/oci-ai-document-review-banner.png?v=0.8.0)
 
-[![OCI AI Document Review architecture](docs/assets/oci-ai-document-review-architecture.png?v=0.8.0)](docs/assets/oci-ai-document-review-architecture.drawio)
+[![OCI AI Document Review architecture](docs/assets/oci-ai-document-review-architecture.png?v=0.8.0&review=20261229-full)](docs/assets/oci-ai-document-review-architecture.drawio)
 
 [Editable draw.io architecture](docs/assets/oci-ai-document-review-architecture.drawio) · [Network and optional integrations](docs/architecture_flows.md)
 
@@ -131,7 +131,7 @@ Important behavior:
 
 ### Prerequisites
 
-- Python 3.11 or later
+- Python 3.11 or later; Streamlit 1.48 or later
 - Terraform 1.9 or later
 - Ansible and `ansible-galaxy`
 - OCI CLI config with an API key
@@ -343,6 +343,12 @@ terraform -chdir=terraform validate
 ansible-playbook --syntax-check ansible/playbook.yml
 ```
 
+### Reliability and privacy
+
+Processing and automatic intake use filesystem leases on the application VM. Duplicate jobs cannot reopen cases beyond `UPLOADED`, cleanup holds the same document lease through its mutation, and intake rechecks discarded-case tombstones after download. These controls coordinate the portal and timer processes on one VM.
+
+Detected PII is redacted in restricted-case analysis previews, including risk cards, recommendations and grouped items. Case-chat evidence text shares the `MAX_DOCUMENT_CHARS` cap; questions must contain 3–1200 characters after trimming. The optional API requires HTTPS issuer/JWKS URLs without embedded credentials. The Streamlit portal still needs an approved access boundary.
+
 ### Publication checks
 
 Automatic GitHub workflows are not installed. Before publishing sources, follow the [manual publication checks](docs/security_notes.md#publication-controls): review the staged changes and scan the Git index plus a generated source archive. Credentials, Terraform state, deployment logs and runtime documents stay local. Safe examples contain placeholders.
@@ -367,8 +373,8 @@ MVP controls:
 Current credential model:
 
 - Terraform uses your local OCI profile on the deployment laptop.
-- The VM uses instance principals by default, with a Dynamic Group matching only that instance and policies scoped to the application bucket and compartment.
-- Ansible does not copy your OCI private key in the default deployment. The legacy config-file mode requires explicit `--vm-api-key-auth` during setup.
+- Applied Terraform outputs determine the deployed region, compartment, bucket, retention and intake prefixes. The VM uses instance principals by default, with a Dynamic Group matching only that instance and policies scoped to the application bucket and compartment.
+- Ansible does not copy your OCI private key in the default deployment and removes its previously managed key/config files when migrating to instance principals. The legacy config-file mode requires explicit `--vm-api-key-auth` during setup.
 - Object Storage lifecycle uses a separate regional service policy restricted to the bucket. Root IAM permissions are required to create it; use `--existing-lifecycle-service-policy` when your administrator has already provided it.
 
 For production, add identity-aware access to the portal, OCI Logging and monitoring, review IAM policies, and validate retention and audit requirements with the owning compliance team. See [security notes](docs/security_notes.md) and the [component/release review](docs/component_release_review.md).
@@ -386,6 +392,7 @@ scripts/setup.py               Guided OCI configuration wizard
 scripts/deploy.sh              Terraform + Ansible deployment runner
 scripts/cleanup_retention.py   VM-local retention cleanup helper
 scripts/check_publication.py   Manual Git-index and source-archive privacy check
+scripts/deployment_values.py   Private JSON inventory and deployment variables
 scripts/build_architecture.py Build the editable draw.io architecture
 scripts/render_architecture.py Render all draw.io pages to PNG
 data/compliance/               Seed compliance catalog

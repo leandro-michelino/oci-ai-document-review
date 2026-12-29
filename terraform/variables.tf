@@ -202,11 +202,7 @@ variable "allowed_ingress_cidr" {
   type        = string
 
   validation {
-    condition = (
-      can(cidrnetmask(var.allowed_ingress_cidr)) &&
-      var.allowed_ingress_cidr != "0.0.0.0/0" &&
-      var.allowed_ingress_cidr != "::/0"
-    )
+    condition     = try(cidrnetmask(var.allowed_ingress_cidr) != "0.0.0.0", false)
     error_message = "allowed_ingress_cidr must be a valid, narrow CIDR and must not be 0.0.0.0/0 or ::/0."
   }
 }

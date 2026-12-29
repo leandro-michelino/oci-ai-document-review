@@ -41,8 +41,11 @@ class CaseAccessPolicy:
 
 
 class CaseEvidenceRetriever:
-    def __init__(self, max_chunks: int = 6):
+    def __init__(self, max_chunks: int = 6, max_chars: int = 50000):
+        if max_chunks < 1 or max_chars < 1:
+            raise ValueError("Case evidence limits must be positive.")
         self.max_chunks = max_chunks
+        self.max_chars = max_chars
 
     def retrieve(self, record: DocumentRecord, question: str) -> list[EvidenceChunk]:
         candidates = self._candidates(record)
@@ -56,7 +59,18 @@ class CaseEvidenceRetriever:
             candidates,
             key=lambda item: (-self._score(item.text, question_terms), item.evidence_id),
         )
-        return ranked[: self.max_chunks]
+        selected = ranked[: self.max_chunks]
+        # Keep every selected chunk represented while bounding the combined text.
+        per_chunk = max(1, self.max_chars // max(1, len(selected)))
+        remaining = self.max_chars
+        bounded = []
+        for item in selected:
+            if not remaining:
+                break
+            text = item.text[: min(per_chunk, remaining)]
+            bounded.append(EvidenceChunk(item.evidence_id, item.title, text))
+            remaining -= len(text)
+        return bounded
 
     @staticmethod
     def _score(text: str, question_terms: set[str]) -> int:

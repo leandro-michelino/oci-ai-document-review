@@ -185,26 +185,44 @@ def _process_document(
 ) -> None:
     working_copy = None
     try:
-        with MetadataStore(config).document_lease(document_id):
-            working_copy = _preserve_working_copy(
-                config, source_path, document_id, document_name
-            )
-            DocumentProcessor(config).process(
-                source_path=source_path,
-                document_name=document_name,
-                document_type=document_type,
-                business_reference=business_reference,
-                notes=notes,
-                job_description=job_description,
-                source_file_size_bytes=source_file_size_bytes,
-                source_file_mime_type=source_file_mime_type,
-                document_id=document_id,
-            )
+        store = MetadataStore(config)
+        with store.document_lease(document_id):
+            try:
+                record = store.load(document_id)
+            except FileNotFoundError:
+                logger.info("Skipping removed document %s", document_id)
+                return
+            if record.status != ProcessingStatus.UPLOADED:
+                logger.info(
+                    "Skipping document %s already beyond the upload queue", document_id
+                )
+                return
+            try:
+                working_copy = _preserve_working_copy(
+                    config, source_path, document_id, document_name
+                )
+                DocumentProcessor(config).process(
+                    source_path=source_path,
+                    document_name=document_name,
+                    document_type=document_type,
+                    business_reference=business_reference,
+                    notes=notes,
+                    job_description=job_description,
+                    source_file_size_bytes=source_file_size_bytes,
+                    source_file_mime_type=source_file_mime_type,
+                    document_id=document_id,
+                )
+            except Exception as exc:
+                logger.exception(
+                    "Background document processing failed for %s", document_id
+                )
+                # Preserve the lease until failure is saved so another queued
+                # worker cannot start between a startup failure and this update.
+                _mark_failed(config, document_id, exc)
     except DocumentBusyError:
         logger.info("Skipping duplicate active document %s", document_id)
-    except Exception as exc:
-        logger.exception("Background document processing failed for %s", document_id)
-        _mark_failed(config, document_id, exc)
+    except Exception:
+        logger.exception("Could not acquire or inspect document %s", document_id)
     finally:
         # Never delete the only recovery copy, including constructor failures.
         if (

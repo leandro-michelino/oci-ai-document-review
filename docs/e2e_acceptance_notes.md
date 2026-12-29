@@ -2,6 +2,12 @@
 
 Contact: Leandro Michelino | ACE | leandro.michelino@oracle.com. In case of any question, get in touch.
 
+## 2026-12-29 full-project regression review
+
+The follow-up covers duplicate/delayed worker gating, lease-protected cleanup and failure updates, intake staging/tombstone races, restricted-case previews, bounded chat context/question validation, configuration serialization, applied Terraform runtime wiring and `/0` ingress rejection. The four-page architecture also verifies subnet associations, route next hops, storage directions and the complete VM-contained ODA request/response flow.
+
+All checks in this section are local. No new OCI deployment, production document processing or external ODA/OIDC/Gateway integration was performed. Full test totals and check results are recorded in [repository review](repository_review.md). The November cloud acceptance and cleanup evidence is retained below with its original date and scope.
+
 ## 2026-12-29 source follow-up
 
 Local regression checks cover oversized OCR fields sharing the context budget and publication rejection of invalid archive paths, duplicate members, links, submodules and merge conflicts. These changes were not redeployed to OCI in this follow-up. The November live apply/test/destroy evidence below predates prompt version `2026-12-29.1`; preserve that distinction when planning a new acceptance run.

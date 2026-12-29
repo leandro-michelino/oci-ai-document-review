@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Maintainer: Leandro Michelino | ACE | leandro.michelino@oracle.com
 set -euo pipefail
+# Deployment inventories/config metadata can contain private tenancy details.
+umask 077
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TF_DIR="$ROOT_DIR/terraform"
 DEPLOY_DIR="$ROOT_DIR/.deploy"
 ARCHIVE="$DEPLOY_DIR/oci-ai-document-review.tar.gz"
-INVENTORY="$DEPLOY_DIR/inventory.ini"
+INVENTORY="$DEPLOY_DIR/inventory.json"
+ANSIBLE_VARS="$DEPLOY_DIR/ansible-vars.json"
 OCI_RUNTIME_META="$DEPLOY_DIR/oci_existing_config.env"
 
 section() {
@@ -75,14 +78,12 @@ fi
 
 env_value() {
   local key="$1"
-  awk -v key="$key" '
-    index($0, key "=") == 1 {
-      value = substr($0, length(key) + 2)
-    }
-    END {
-      print value
-    }
-  ' .env | sed -e 's/^"//' -e 's/"$//'
+  "$ROOT_DIR/.venv/bin/python" - "$key" <<'PYENV'
+import sys
+from dotenv import dotenv_values
+
+print(dotenv_values(".env", interpolate=False).get(sys.argv[1]) or "")
+PYENV
 }
 
 OCI_REGION="$(env_value OCI_REGION)"
@@ -119,6 +120,7 @@ export OCI_CONFIG_FILE="${OCI_CONFIG_FILE:-~/.oci/config}"
 export OCI_PROFILE="${OCI_PROFILE:-DEFAULT}"
 
 mkdir -p "$DEPLOY_DIR"
+chmod 700 "$DEPLOY_DIR"
 
 section "1/5 Prepare Deployment Package"
 step "Using existing OCI API key from local OCI config"
@@ -176,6 +178,21 @@ OBJECT_INTAKE_FUNCTION_ID="$(terraform output -raw object_intake_function_id 2>/
 PLATFORM_SUMMARY_PATH="$DEPLOY_DIR/platform_summary.json"
 terraform output -json platform_summary > "$PLATFORM_SUMMARY_PATH"
 
+# Infrastructure outputs are authoritative when tfvars changed after setup.
+OCI_COMPARTMENT_ID="$(terraform output -raw compartment_id)"
+OCI_NAMESPACE="$(terraform output -raw bucket_namespace)"
+OCI_BUCKET_NAME="$(terraform output -raw bucket_name)"
+GENAI_REGION="$(terraform output -raw genai_region)"
+RETENTION_DAYS="$(terraform output -raw retention_days)"
+OCI_REGION="$("$ROOT_DIR/.venv/bin/python" - "$PLATFORM_SUMMARY_PATH" <<'PYREGION'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    print(json.load(stream)["regions"]["runtime_region"])
+PYREGION
+)"
+
 SSH_KEY_PATH="${SSH_PRIVATE_KEY_PATH:-$TF_SSH_PRIVATE_KEY_PATH}"
 SSH_KEY_PATH="${SSH_KEY_PATH/#\~/$HOME}"
 
@@ -185,10 +202,8 @@ step "Terraform portal URL: $STREAMLIT_URL"
 step "Terraform SSH key for Ansible: $SSH_KEY_PATH"
 step "Writing temporary Ansible inventory to $INVENTORY"
 
-cat > "$INVENTORY" <<EOF
-[doc_review]
-doc-review-app ansible_host=$PUBLIC_IP ansible_user=opc ansible_ssh_private_key_file=$SSH_KEY_PATH ansible_ssh_common_args='-o StrictHostKeyChecking=accept-new'
-EOF
+"$ROOT_DIR/.venv/bin/python" "$ROOT_DIR/scripts/deployment_values.py" inventory \
+  "$INVENTORY" "$PUBLIC_IP" "$SSH_KEY_PATH"
 
 wait_for_ssh "$SSH_KEY_PATH" "$PUBLIC_IP"
 
@@ -197,44 +212,47 @@ section "4/5 Configure VM And Deploy App With Ansible"
 step "Installing required Ansible collections"
 ansible-galaxy collection install -r ansible/requirements.yml
 step "Running ansible/playbook.yml"
-ANSIBLE_AUTH_ARGS=(-e "oci_auth=$RUNTIME_OCI_AUTH")
+ANSIBLE_VAR_ARGS=("oci_auth=$RUNTIME_OCI_AUTH")
 if [[ "$RUNTIME_OCI_AUTH" == "config_file" ]]; then
-  ANSIBLE_AUTH_ARGS+=(-e "oci_api_key_file=$OCI_EXISTING_KEY_FILE")
+  ANSIBLE_VAR_ARGS+=("oci_api_key_file=$OCI_EXISTING_KEY_FILE")
 fi
-ansible-playbook -i "$INVENTORY" ansible/playbook.yml \
-  "${ANSIBLE_AUTH_ARGS[@]}" \
-  -e "oci_user_id=$OCI_USER_ID" \
-  -e "oci_tenancy_id=$OCI_TENANCY_ID" \
-  -e "oci_fingerprint=$OCI_FINGERPRINT" \
-  -e "oci_region=$OCI_REGION" \
-  -e "genai_region=$GENAI_REGION" \
-  -e "compartment_id=$OCI_COMPARTMENT_ID" \
-  -e "object_storage_namespace=$OCI_NAMESPACE" \
-  -e "bucket_name=$OCI_BUCKET_NAME" \
-  -e "genai_model_id=$GENAI_MODEL_ID" \
-  -e "genai_temperature=${GENAI_TEMPERATURE:-0.2}" \
-  -e "genai_max_tokens=${GENAI_MAX_TOKENS:-3000}" \
-  -e "document_ai_timeout_seconds=${DOCUMENT_AI_TIMEOUT_SECONDS:-180}" \
-  -e "document_ai_retry_attempts=${DOCUMENT_AI_RETRY_ATTEMPTS:-2}" \
-  -e "stale_processing_minutes=${STALE_PROCESSING_MINUTES:-12}" \
-  -e "retention_days=${RETENTION_DAYS:-30}" \
-  -e "sensitive_retention_days=${SENSITIVE_RETENTION_DAYS:-7}" \
-  -e "max_parallel_jobs=${MAX_PARALLEL_JOBS:-5}" \
-  -e "max_document_chars=${MAX_DOCUMENT_CHARS:-50000}" \
-  -e "max_upload_mb=${MAX_UPLOAD_MB:-10}" \
-  -e "compliance_entities_object_name=${COMPLIANCE_ENTITIES_OBJECT_NAME:-compliance/public_sector_entities.csv}" \
-  -e "event_intake_enabled=$AUTOMATIC_PROCESSING_ENABLED" \
-  -e "event_intake_queue_prefix=${EVENT_INTAKE_QUEUE_PREFIX:-$TF_EVENT_INTAKE_QUEUE_PREFIX}" \
-  -e "event_intake_incoming_prefix=${EVENT_INTAKE_INCOMING_PREFIX:-$TF_EVENT_INTAKE_INCOMING_PREFIX}" \
-  -e "event_intake_poll_seconds=$EVENT_INTAKE_POLL_SECONDS" \
-  -e "case_chat_api_enabled=${CASE_CHAT_API_ENABLED:-false}" \
-  -e "case_chat_api_host=${CASE_CHAT_API_HOST:-127.0.0.1}" \
-  -e "case_chat_api_port=${CASE_CHAT_API_PORT:-8081}" \
-  -e "case_chat_oidc_issuer=${CASE_CHAT_OIDC_ISSUER:-}" \
-  -e "case_chat_oidc_audience=${CASE_CHAT_OIDC_AUDIENCE:-}" \
-  -e "case_chat_oidc_jwks_url=${CASE_CHAT_OIDC_JWKS_URL:-}" \
-  -e "case_chat_access_file=${CASE_CHAT_ACCESS_FILE:-data/case_chat_access.json}" \
-  -e "case_chat_max_context_chunks=${CASE_CHAT_MAX_CONTEXT_CHUNKS:-6}"
+ANSIBLE_VAR_ARGS+=(
+  "oci_user_id=$OCI_USER_ID"
+  "oci_tenancy_id=$OCI_TENANCY_ID"
+  "oci_fingerprint=$OCI_FINGERPRINT"
+  "oci_region=$OCI_REGION"
+  "genai_region=$GENAI_REGION"
+  "compartment_id=$OCI_COMPARTMENT_ID"
+  "object_storage_namespace=$OCI_NAMESPACE"
+  "bucket_name=$OCI_BUCKET_NAME"
+  "genai_model_id=$GENAI_MODEL_ID"
+  "genai_temperature=${GENAI_TEMPERATURE:-0.2}"
+  "genai_max_tokens=${GENAI_MAX_TOKENS:-3000}"
+  "document_ai_timeout_seconds=${DOCUMENT_AI_TIMEOUT_SECONDS:-180}"
+  "document_ai_retry_attempts=${DOCUMENT_AI_RETRY_ATTEMPTS:-2}"
+  "stale_processing_minutes=${STALE_PROCESSING_MINUTES:-12}"
+  "retention_days=${RETENTION_DAYS:-30}"
+  "sensitive_retention_days=${SENSITIVE_RETENTION_DAYS:-7}"
+  "max_parallel_jobs=${MAX_PARALLEL_JOBS:-5}"
+  "max_document_chars=${MAX_DOCUMENT_CHARS:-50000}"
+  "max_upload_mb=${MAX_UPLOAD_MB:-10}"
+  "compliance_entities_object_name=${COMPLIANCE_ENTITIES_OBJECT_NAME:-compliance/public_sector_entities.csv}"
+  "event_intake_enabled=$AUTOMATIC_PROCESSING_ENABLED"
+  "event_intake_queue_prefix=$TF_EVENT_INTAKE_QUEUE_PREFIX"
+  "event_intake_incoming_prefix=$TF_EVENT_INTAKE_INCOMING_PREFIX"
+  "event_intake_poll_seconds=$EVENT_INTAKE_POLL_SECONDS"
+  "case_chat_api_enabled=${CASE_CHAT_API_ENABLED:-false}"
+  "case_chat_api_host=${CASE_CHAT_API_HOST:-127.0.0.1}"
+  "case_chat_api_port=${CASE_CHAT_API_PORT:-8081}"
+  "case_chat_oidc_issuer=${CASE_CHAT_OIDC_ISSUER:-}"
+  "case_chat_oidc_audience=${CASE_CHAT_OIDC_AUDIENCE:-}"
+  "case_chat_oidc_jwks_url=${CASE_CHAT_OIDC_JWKS_URL:-}"
+  "case_chat_access_file=${CASE_CHAT_ACCESS_FILE:-data/case_chat_access.json}"
+  "case_chat_max_context_chunks=${CASE_CHAT_MAX_CONTEXT_CHUNKS:-6}"
+)
+"$ROOT_DIR/.venv/bin/python" "$ROOT_DIR/scripts/deployment_values.py" variables \
+  "$ANSIBLE_VARS" "${ANSIBLE_VAR_ARGS[@]}"
+ansible-playbook -i "$INVENTORY" ansible/playbook.yml -e "@$ANSIBLE_VARS"
 
 section "5/5 Verify Deployed Portal"
 verify_portal "$STREAMLIT_URL"

@@ -426,24 +426,26 @@ class MetadataStore:
             age_seconds = (now - self._as_aware(record.uploaded_at)).total_seconds()
             if age_seconds < max_age_minutes * 60:
                 continue
-            if record.document_id in protected_document_ids or self.worker_active(
-                record.document_id
-            ):
+            if record.document_id in protected_document_ids:
                 continue
-            record.status = ProcessingStatus.FAILED
-            record.error_message = (
-                "Processing did not complete before the configured timeout window. "
-                "Retry the upload or check the service logs for the extraction or GenAI step."
-            )
-            record.processed_at = now
-            self._append_audit(
-                record,
-                "STALE_PROCESSING_FAILED",
-                "System",
-                record.error_message,
-            )
-            self.save(record)
-            failed_count += 1
+            try:
+                with self.document_lease(record.document_id):
+                    record.status = ProcessingStatus.FAILED
+                    record.error_message = (
+                        "Processing did not complete before the configured timeout window. "
+                        "Retry the upload or check the service logs for the extraction or GenAI step."
+                    )
+                    record.processed_at = now
+                    self._append_audit(
+                        record,
+                        "STALE_PROCESSING_FAILED",
+                        "System",
+                        record.error_message,
+                    )
+                    self.save(record)
+                    failed_count += 1
+            except DocumentBusyError:
+                continue
         return failed_count
 
     @serialized_mutation
@@ -478,9 +480,7 @@ class MetadataStore:
                 continue
 
             records_by_id[record.document_id] = record
-            if record.status in ACTIVE_PROCESSING_STATUSES or self.worker_active(
-                record.document_id
-            ):
+            if record.status in ACTIVE_PROCESSING_STATUSES:
                 protected_ids.add(record.document_id)
                 continue
             if record.document_id in protected_ids:
@@ -491,9 +491,14 @@ class MetadataStore:
             if not self._record_is_older_than(record, record_cutoff):
                 continue
 
-            reports += self._delete_report(record)
-            uploads += self._delete_uploads(record)
-            metadata_records += self._remove_path(path)
+            try:
+                with self.document_lease(record.document_id):
+                    reports += self._delete_report(record)
+                    uploads += self._delete_uploads(record)
+                    metadata_records += self._remove_path(path)
+            except DocumentBusyError:
+                protected_ids.add(record.document_id)
+                continue
 
         reports += self._delete_orphan_paths(
             self.reports_root,
@@ -583,6 +588,7 @@ class MetadataStore:
         ]
         candidates.extend(self.uploads_root.glob(f"{record.document_id}-*"))
         candidates.extend(self.uploads_root.glob(f"retry-{record.document_id}-*"))
+        candidates.extend(self.uploads_root.glob(f"incoming-{record.document_id}-*"))
         return self._remove_unique_paths(candidates)
 
     def _remove_unique_paths(self, paths: list[Path]) -> int:
@@ -629,5 +635,6 @@ class MetadataStore:
         return any(
             path.name.startswith(f"{document_id}-")
             or path.name.startswith(f"retry-{document_id}-")
+            or path.name.startswith(f"incoming-{document_id}-")
             for document_id in document_ids
         )

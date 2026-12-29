@@ -48,3 +48,7 @@ OCI_BUCKET_NAME
 INCOMING_PREFIX
 QUEUE_PREFIX
 ```
+
+## Duplicate delivery and local staging
+
+Each marker-derived case has a separate intake lease to serialize importer processes and a unique temporary source path. After downloading, the importer rechecks status and deletion tombstones under the document lease before submitting. Workers accept only existing `UPLOADED` cases, so delayed duplicate jobs cannot reopen reviewed/failed cases or recreate removed records. Staging files are recognized by retention/discard ownership checks. Explicit human retry remains the recovery path for failed processing.

@@ -4,6 +4,24 @@ Contact: Leandro Michelino | ACE | leandro.michelino@oracle.com. In case of any 
 
 Current project version: `v0.8.0`
 
+## 2026-12-29 full-project review
+
+Reviewed runtime processing/storage, queue and retention coordination, UI privacy, the optional case API, setup/deployment configuration, Terraform inputs, Function intake and all maintained documentation. Changes were independently reviewed in runtime, deployment and architecture workstreams, then integrated and tested together.
+
+Confirmed fixes:
+
+- Duplicate and delayed workers cannot reopen non-`UPLOADED` or missing records. Startup failures are recorded before releasing the document lease. Retention and stale-state changes hold that lease through the mutation.
+- Importers serialize with an independent intake lease and unique staging files, then recheck current state and discard tombstones under the document lease after downloading. Replayed events cannot recreate discarded cases; staging ownership participates in cleanup.
+- Restricted-case risk cards, risk evidence, recommendations, document-class caption and grouped items redact detected PII. Case evidence text shares the configured character budget; question validation trims input and enforces 3–1200 characters. Identity URLs require HTTPS and reject credentials/fragments/whitespace/control characters.
+- Runtime deployment targets come from applied Terraform outputs. Private JSON inventory/variables preserve operator values. Generated dotenv/HCL values reject line injection, handle quoting/templates explicitly, and use `0600`; deployment scratch storage is private. Instance-principal migration removes only playbook-managed legacy OCI credentials.
+- Terraform rejects noncanonical open IPv4 ranges such as `1.2.3.4/0` by checking the parsed netmask. Provider-free scenarios accepted `/32` and rejected canonical/noncanonical `/0`, malformed CIDR and IPv6.
+- Streamlit's declared floor is raised to 1.48 for the width APIs used by the portal. The regression suite ran with installed 1.69.0; intermediate versions were not all tested.
+- Rebuilt four editable draw.io pages and inspected all four PNGs. ODA retrieval/response validation stays inside the VM, with an explicit return through the same Gateway/ODA/user. Routing, storage direction and component facts are corrected. Report schema v2 records readable endpoints and relationships. Coverage is 23 declared Terraform resources and 45 source-backed connections, with zero builder layout warnings.
+
+Validation: **258 tests passed** on Python 3.13, including new concurrency, deployment, privacy and semantic architecture regression cases. Ruff, shell syntax, Ansible syntax, Terraform formatting/full configuration validation and dependency consistency passed. The Python suite retains one upstream Starlette/httpx warning; Ansible syntax emits its upstream DSA warning and expected missing-inventory notices.
+
+Updated README, changelog, operations, implementation, security, component, acceptance, cost, Terraform and Function documentation. Historical test counts, cloud results and older diagrams remain clearly dated. No new OCI deployment or external ODA/OIDC/Gateway acceptance was performed; the November cloud evidence remains separate. Automatic GitHub workflows remain removed and private runtime/deployment files remain outside the commit.
+
 ## 2026-12-29 context-budget and publication-path corrections
 
 The expected local folder was absent and was restored from remote commit `631bc40`. Repository content was recovered; workstation credentials, runtime records and raw November cloud evidence were not recovered from Git.

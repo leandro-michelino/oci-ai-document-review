@@ -10,6 +10,13 @@ This project uses semantic-style MVP versioning: `vMAJOR.MINOR.PATCH`.
 
 ## Unreleased maintenance
 
+- Prevent delayed/duplicate workers from reopening completed, failed or discarded cases; serialize intake staging and hold worker leases through cleanup and failure updates.
+- Redact detected PII consistently in restricted-case risk panels, recommendations and grouped item previews; bound case-chat evidence and validate trimmed question lengths and HTTPS identity URLs.
+- Deploy from applied Terraform outputs, serialize private inventory/variables as JSON, write generated configuration with restricted permissions and remove managed legacy API credentials when using instance principals.
+- Reject noncanonical open IPv4 CIDRs such as `1.2.3.4/0`.
+- Correct the Streamlit dependency floor for the width API and rebuild the four-page architecture, including VM-contained ODA response validation and the full response route.
+
+
 - Bound extracted text, OCR fields and table counts within one document-context budget; trace the change with prompt version `2026-12-29.1`.
 - Reject unsafe or duplicate archive paths and non-regular Git index entries during manual publication checks; add regression coverage and synchronize the editable diagrams, PNGs and guides.
 - Synchronize deployment, authentication, event-intake, acceptance and cost guidance with the November findings; preserve dated historical records.

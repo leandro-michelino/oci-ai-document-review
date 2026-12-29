@@ -1,6 +1,7 @@
 # Maintainer: Leandro Michelino | ACE | leandro.michelino@oracle.com
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from pydantic import Field, field_validator, model_validator
@@ -124,6 +125,27 @@ class AppConfig(BaseSettings):
                 "OCI_AUTH must be config_file, instance_principal, or instance_principals."
             )
         return normalized
+
+    @field_validator("case_chat_oidc_issuer", "case_chat_oidc_jwks_url")
+    @classmethod
+    def validate_identity_url(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        value = value.strip()
+        if any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in value):
+            raise ValueError("Case-chat identity URLs must not contain whitespace or control characters.")
+        try:
+            url = urlsplit(value)
+            valid = (
+                url.scheme == "https" and url.hostname and not url.username
+                and not url.password and not url.fragment
+            )
+            _ = url.port
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ValueError("Case-chat identity URLs must use HTTPS without embedded credentials or fragments.")
+        return value
 
     @field_validator("compliance_entities_object_name")
     @classmethod

@@ -156,3 +156,9 @@ Terraform variable validation also checks VCN/subnet CIDR syntax and requires po
 Keep tenancy-specific inputs and state in ignored local files. The [publication checks](../docs/security_notes.md#publication-controls) scan the staged index and source archive before a push. Automatic GitHub workflows have been removed; local validation commands still apply.
 
 The [London acceptance record](../docs/e2e_acceptance_notes.md#2026-11-05-live-london-validation) confirms a real apply/test/destroy of the default 17 resources and follow-up cleanup, including the boot volume and temporary IAM. All 23 resource declarations are represented in the [editable architecture](../docs/architecture_flows.md), including conditional resources not provisioned in that run.
+
+## Runtime configuration from outputs
+
+Ansible deployment reads the applied Terraform outputs for runtime region, compartment, bucket/namespace, GenAI region, retention and intake prefixes. The generated JSON inventory and variable files stay under ignored `.deploy/` with private permissions. This prevents a stale laptop `.env` from silently overriding infrastructure targets. Terraform declarations and resource counts are unchanged by this application/deployment review.
+
+The IPv4 ingress check uses the parsed netmask. Canonical and noncanonical `/0` inputs are rejected, alongside invalid CIDRs and IPv6. Provider-free validation scenarios cover an allowed `/32` and these rejection cases; they do not provision or test network connectivity.

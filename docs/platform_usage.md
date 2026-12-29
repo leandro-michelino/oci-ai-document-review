@@ -700,3 +700,12 @@ For the 2026-11-05 London apply/test/destroy evidence and optional-component lim
 ## Document-context budget
 
 `MAX_DOCUMENT_CHARS` defaults to 50,000 and now bounds extracted text, OCR key/value fields and the table-count section together. Text has priority, and remaining space is used for fields and table count. The fixed `Text:` label and prompt instructions are outside this limit. Oversized fields can no longer bypass it, and unused fields are not rendered after the budget is exhausted. The processor records prompt version `2026-12-29.1` for traceability.
+
+## Configuration and queue changes from the full review
+
+- Run `./setup.sh --configure-only` to produce safely quoted private `.env` and tfvars files. Do not put newline/NUL characters or `${...}` interpolation markers in generated dotenv values.
+- Applied Terraform outputs control the deployed cloud targets and intake prefixes. Edit tfvars deliberately, review the plan and use the deployment summary to confirm the resulting target.
+- `.deploy/inventory.json` and `.deploy/ansible-vars.json` preserve operator values without shell/INI reparsing and remain local, private artifacts.
+- A migration to instance-principal mode removes only the OCI config/key files previously managed by this playbook.
+- Late duplicate tasks and intake replays cannot reopen reviewed/discarded cases. Use the explicit retry action for failed records. Intake staging is serialized independently from worker execution.
+- Case questions must be 3–1200 characters after trimming. Evidence text uses the configured document-context budget; prompt instructions and evidence labels add overhead.
