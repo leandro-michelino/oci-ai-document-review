@@ -10,6 +10,8 @@ This project uses semantic-style MVP versioning: `vMAJOR.MINOR.PATCH`.
 
 ## Unreleased maintenance
 
+- Bound extracted text, OCR fields and table counts within one document-context budget; trace the change with prompt version `2026-12-29.1`.
+- Reject unsafe or duplicate archive paths and non-regular Git index entries during manual publication checks; add regression coverage and synchronize the editable diagrams, PNGs and guides.
 - Synchronize deployment, authentication, event-intake, acceptance and cost guidance with the November findings; preserve dated historical records.
 - Remove the automatic Project checks workflow at the maintainer's request after corrected remote checks passed; retain manual validation.
 - Add signed Linux provider content hashes and refine the diagram connector route.

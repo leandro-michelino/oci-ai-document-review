@@ -226,7 +226,7 @@ Core runtime settings:
 | `GENAI_MODEL_ID` | `cohere.command-a-03-2025` | Active Cohere Command A chat model used by the runtime. |
 | `MAX_PARALLEL_JOBS` | `5` | Background worker thread count. |
 | `MAX_UPLOAD_MB` | `10` | Per-file upload size limit. Ansible passes the same value to Streamlit's `server.maxUploadSize` so the uploader and app validation agree. |
-| `MAX_DOCUMENT_CHARS` | `50000` | Extracted-text character limit; prompt instructions and OCR fields add overhead. |
+| `MAX_DOCUMENT_CHARS` | `50000` | Shared document-context budget for text, OCR fields and table count. The fixed text label and prompt instructions add overhead. |
 | `RETENTION_DAYS` | `30` | VM-local artifact and Object Storage document retention period. |
 | `COMPLIANCE_ENTITIES_OBJECT_NAME` | `compliance/public_sector_entities.csv` | Object Storage path for the compliance knowledge base. |
 | `EVENT_INTAKE_ENABLED` | `false` | Enables optional Object Storage Events and Functions intake. |

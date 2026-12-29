@@ -696,3 +696,7 @@ This can remove cloud resources. Local ignored files such as `.env`, `.deploy/`,
 Automatic GitHub checks were removed at the maintainer's request. Before committing and pushing, stage only reviewed sources and safe examples, then run the index and source-package checks documented in [security notes](security_notes.md#publication-controls). A successful local check does not deploy the VM.
 
 For the 2026-11-05 London apply/test/destroy evidence and optional-component limits, see [current acceptance evidence](e2e_acceptance_notes.md#2026-11-05-live-london-validation).
+
+## Document-context budget
+
+`MAX_DOCUMENT_CHARS` defaults to 50,000 and now bounds extracted text, OCR key/value fields and the table-count section together. Text has priority, and remaining space is used for fields and table count. The fixed `Text:` label and prompt instructions are outside this limit. Oversized fields can no longer bypass it, and unused fields are not rendered after the budget is exhausted. The processor records prompt version `2026-12-29.1` for traceability.

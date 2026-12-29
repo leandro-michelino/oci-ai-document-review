@@ -4,6 +4,22 @@ Contact: Leandro Michelino | ACE | leandro.michelino@oracle.com. In case of any 
 
 Current project version: `v0.8.0`
 
+## 2026-12-29 context-budget and publication-path corrections
+
+The expected local folder was absent and was restored from remote commit `631bc40`. Repository content was recovered; workstation credentials, runtime records and raw November cloud evidence were not recovered from Git.
+
+New findings and corrections:
+
+- `MAX_DOCUMENT_CHARS` previously truncated extracted text before adding unbounded OCR fields. A single budget now covers text, key/value fields and table counts. Text has priority; unused fields are not rendered after exhaustion. Prompt traceability is `2026-12-29.1`; the fixed text label and prompt instructions remain outside the document budget.
+- Manual publication checks now reject absolute/traversal/backslash paths, duplicate normalized archive paths and links. Git index checks accept regular staged blobs only and reject symlinks, submodules and unresolved merge entries. Findings still print paths/categories without matching values.
+- Updated README, configuration comments, deployment summary, operational/security/cost/acceptance guides, generator and connection evidence. Regenerated all four native draw.io PNGs and inspected each. Coverage remains 23 declared Terraform resources and 42 source-backed connections.
+
+Validation: **216 tests passed** on Python 3.13. Ruff, dependency consistency, shell syntax, Ansible syntax, local documentation links and diagram/reference/geometry checks passed. The Python suite retains one upstream Starlette/httpx deprecation warning; Ansible reports its upstream DSA deprecation and expected no-inventory syntax-check warnings.
+
+Local dependency versions observed: OCI SDK 2.195.1, Streamlit 1.69.0, Pydantic 2.14.4, FastAPI 0.170.3, PyJWT 2.15.1, pypdf 7.4.2 and pandas 3.1.2. These identify the tested environment and do not assert universal latest versions. Dependency constraints and Terraform infrastructure were unchanged.
+
+No OCI resources were provisioned in this follow-up. November live evidence below predates this prompt update. Automatic GitHub workflows remain removed. Publication is limited to reviewed sources, documentation and diagram assets; secrets, state, logs and runtime files remain excluded.
+
 ## 2026-11-05 follow-up content and publication audit
 
 Rechecked all maintained guides, setup/deployment output, examples, package exclusions, architecture references and release notes against the November findings. Updated the implementation, operations, Terraform, Function, ODA, security, cost and acceptance guides. Historical acceptance results, old dashboard images and the former Excalidraw source remain explicitly dated reference material.

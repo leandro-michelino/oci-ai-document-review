@@ -1,6 +1,8 @@
 # Maintainer: Leandro Michelino | ACE | leandro.michelino@oracle.com
 from src.models import DocumentType
-from src.prompts import build_prompt
+import pytest
+
+from src.prompts import build_extraction_context, build_prompt
 
 
 def test_prompt_requests_json_only():
@@ -55,3 +57,33 @@ def test_invoice_prompt_requests_receipt_line_items():
     assert "extracted_fields.line_items" in prompt
     assert "what was consumed or purchased" in prompt
     assert "Do not invent consumed items" in prompt
+
+
+def test_ocr_fields_share_the_document_context_budget():
+    context = build_extraction_context(
+        "Invoice", {"Total": "9" * 100_000}, 1, max_chars=100
+    )
+    assert "Total:" in context
+    assert len(context) == 100 + len("Text:\n")
+    prompt = build_prompt(
+        DocumentType.INVOICE, "Invoice", 100, {"Total": "9" * 100_000}, 1
+    )
+    assert context in prompt
+    assert "9" * 101 not in prompt
+
+
+def test_exhausted_budget_does_not_render_unused_ocr_fields():
+    class UnusedField:
+        def __str__(self):
+            pytest.fail("OCR fields outside the budget must not be rendered")
+
+    assert (
+        build_extraction_context("x" * 100, {"unused": UnusedField()}, max_chars=10)
+        == "Text:\n" + "x" * 10
+    )
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+def test_invalid_context_budget_is_rejected(limit):
+    with pytest.raises(ValueError, match="positive"):
+        build_prompt(DocumentType.GENERAL, "content", limit)

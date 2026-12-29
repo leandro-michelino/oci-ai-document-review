@@ -388,3 +388,7 @@ Use your configured `MAX_UPLOAD_MB` value if you changed the default.
 Run the [manual publication controls](security_notes.md#publication-controls) before pushing. The source package excludes private cloud/SSH directories, credential files, local deployment logs, Terraform state/tfvars and runtime documents. The check inspects the staged index and optional archive without printing credential values. No GitHub workflow runs these commands automatically.
 
 The [acceptance record](e2e_acceptance_notes.md#2026-11-05-live-london-validation) separates real London OCR/GenAI validation from historical UI checks and unprovisioned optional components. Keep older evidence dated; do not treat an old walkthrough as acceptance for new behavior.
+
+## Document-context budget
+
+`MAX_DOCUMENT_CHARS` defaults to 50,000 and now bounds extracted text, OCR key/value fields and the table-count section together. Text has priority, and remaining space is used for fields and table count. The fixed `Text:` label and prompt instructions are outside this limit. Oversized fields can no longer bypass it, and unused fields are not rendered after the budget is exhausted. The processor records prompt version `2026-12-29.1` for traceability.

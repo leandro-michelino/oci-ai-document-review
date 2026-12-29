@@ -81,3 +81,9 @@ git diff --cached --stat
 The checker reads the staged index, not every file on the workstation. It rejects excluded paths, runtime records and recognizable private-key/token/fingerprint/real-OCI-identifier patterns. It reports only the path and finding category, never matching values. This is a pattern-based check, not proof that arbitrary sensitive text can always be detected; review the staged diff and inspect intended public images before pushing. Generated source archives and the scanner's raw inputs remain local. No automatic GitHub workflow is installed.
 
 The [current acceptance record](e2e_acceptance_notes.md#2026-11-05-live-london-validation) summarizes synthetic London processing and cleanup without publishing credentials, raw state, public IPs or resource identifiers.
+
+## Publication-path validation
+
+The manual check also rejects absolute paths, parent-directory traversal, backslash paths, duplicate archive members, links, Git submodules and unresolved index entries. Checks read staged regular Git blobs and regular archive members; they never follow a staged link to a workstation file. Findings contain paths and categories only.
+
+Document-review prompts apply a shared `MAX_DOCUMENT_CHARS` budget to extracted text, OCR fields and the table-count section. Instructions and the fixed text label add a small amount outside that budget. This bounds the submitted evidence size; it does not make model output authoritative.

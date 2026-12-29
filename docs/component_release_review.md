@@ -24,3 +24,9 @@ The corrected remote Python 3.11/3.13 and Terraform checks passed before the aut
 The dependency files declare compatible lower bounds, not exact versions or an assertion that every supported minimum was tested. The version table records the environment actually used. Diagram rendering additionally uses `requirements-docs.txt` and the installed draw.io CLI; historical Excalidraw rendering remains separate. Banner SVG/PNG generation uses `scripts/build_banners.py` and reads the portal version from `src/version.py`.
 
 The [publication check](security_notes.md#publication-controls) inspects staged files and source archives for private paths and known secret/OCI-identifier patterns. No credentials, raw validation logs, Terraform state or runtime records belong in the public release.
+
+## 2026-12-29 source follow-up
+
+The November component versions and London results above remain dated evidence. The current follow-up restores the checkout from the same remote, bounds OCR fields within the document-context budget, and strengthens manual publication path/type validation. Prompt traceability advances to `2026-12-29.1`. The processing page, editable draw.io source, PNGs and connection report reflect the shared context budget. No fresh upstream-release, pricing or live cloud validation is implied by this source update.
+
+Local follow-up validation passed 216 tests on Python 3.13 with OCI SDK 2.195.1, Streamlit 1.69.0, Pydantic 2.14.4, FastAPI 0.170.3, PyJWT 2.15.1, pypdf 7.4.2 and pandas 3.1.2. These are observed installed versions, not a new upstream release survey. Terraform constraints and provider lock versions were unchanged.

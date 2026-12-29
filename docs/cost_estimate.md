@@ -36,8 +36,8 @@ These historical ranges use the worksheet's assumed GenAI unit rate, moderate pr
 ```text
 Generative AI
   Prompt characters + response characters.
-  MAX_DOCUMENT_CHARS limits extracted text. Instructions, OCR fields,
-  retrieval context and responses add billable usage.
+  MAX_DOCUMENT_CHARS is shared by extracted text, OCR fields and table count.
+  The fixed text label, instructions, case-chat context and responses add usage.
 
 Document Understanding
   Used for images, scanned/image-only PDFs and mixed text/image PDFs.

@@ -2,6 +2,10 @@
 
 Contact: Leandro Michelino | ACE | leandro.michelino@oracle.com. In case of any question, get in touch.
 
+## 2026-12-29 source follow-up
+
+Local regression checks cover oversized OCR fields sharing the context budget and publication rejection of invalid archive paths, duplicate members, links, submodules and merge conflicts. These changes were not redeployed to OCI in this follow-up. The November live apply/test/destroy evidence below predates prompt version `2026-12-29.1`; preserve that distinction when planning a new acceptance run.
+
 ## 2026-11-05 live London validation
 
 Project version: `v0.8.0`. Target: `uk-london-1`, the explicitly selected project compartment. Only synthetic documents were used.

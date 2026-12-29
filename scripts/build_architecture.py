@@ -228,7 +228,7 @@ def build(skill_dir):
         label_pos="top",
     )
     context = d.box(
-        "Extracted context in worker\nText + fields + table count\nPrivacy assessment",
+        "Document context in worker\nText + OCR fields + table count\nShared character budget\nPrivacy assessment",
         740,
         760,
         260,
@@ -332,8 +332,8 @@ def build(skill_dir):
         d,
         context,
         genai,
-        "Prompt + context",
-        "src/processor.py:process; src/genai_client.py:analyze_document",
+        "Bounded review context",
+        "src/processor.py:process; src/genai_client.py:analyze_document; src/prompts.py:build_extraction_context",
     )
     a.edge(
         d,
@@ -374,7 +374,7 @@ def build(skill_dir):
     d = a.page(
         "network",
         "OCI AI Document Review | Terraform network",
-        "Source defaults, not a deployed inventory. Plain lines: associations. Arrows: configured routing. Dashed lines: access intent.",
+        "IPv4 routing. Plain lines: associations. Arrows: configured routing. Dashed lines: access intent. CIDRs show defaults.",
     )
     internet = d.group("internet", "Trusted client network", 20, 280, 180, 270)
     client = d.icon(

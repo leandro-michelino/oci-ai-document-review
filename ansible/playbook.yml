@@ -407,7 +407,7 @@
           - "  Namespace: {{ object_storage_namespace }}"
           - "  Compliance catalog object: {{ compliance_entities_object_name | default('compliance/public_sector_entities.csv') }}"
           - "  Max upload size: {{ max_upload_mb | default('10') }} MB"
-          - "  Max document characters sent to GenAI: {{ max_document_chars | default('50000') }}"
+          - "  Shared document-context character budget: {{ max_document_chars | default('50000') }}"
           - "  Parallel jobs: {{ max_parallel_jobs | default('5') }}"
           - "  Stale processing timeout: {{ stale_processing_minutes | default('12') }} minutes"
           - "  Document AI timeout: {{ document_ai_timeout_seconds | default('180') }} seconds"

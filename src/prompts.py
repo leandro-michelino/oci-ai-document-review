@@ -1,7 +1,7 @@
 # Maintainer: Leandro Michelino | ACE | leandro.michelino@oracle.com
 from src.models import DocumentType
 
-PROMPT_VERSION = "2026-09-08.1"
+PROMPT_VERSION = "2026-12-29.1"
 
 GENERAL_SCHEMA = """{
   "document_class": "CONTRACT | INVOICE | COMPLIANCE | TECHNICAL_REPORT | GENERAL | UNKNOWN",
@@ -117,16 +117,37 @@ def build_extraction_context(
     extracted_text: str,
     key_values: dict | None = None,
     table_count: int = 0,
+    *,
+    max_chars: int | None = None,
 ) -> str:
-    sections = [f"Text:\n{extracted_text}"]
-    if key_values:
-        rendered = "\n".join(f"- {key}: {value}" for key, value in key_values.items())
-        sections.append(
-            f"Key values detected by OCI Document Understanding:\n{rendered}"
-        )
-    if table_count:
-        sections.append(f"Tables detected by OCI Document Understanding: {table_count}")
-    return "\n\n".join(sections)
+    if max_chars is not None and max_chars <= 0:
+        raise ValueError("Document context limit must be positive.")
+
+    def fragments():
+        yield "Text:\n"
+        yield extracted_text
+        if key_values:
+            yield "\n\nKey values detected by OCI Document Understanding:\n"
+            for index, (key, value) in enumerate(key_values.items()):
+                if index:
+                    yield "\n"
+                yield "- "
+                yield str(key)
+                yield ": "
+                yield str(value)
+        if table_count:
+            yield f"\n\nTables detected by OCI Document Understanding: {table_count}"
+
+    # Keep the fixed text label outside the document budget for compatibility.
+    remaining = None if max_chars is None else max_chars + len("Text:\n")
+    parts = []
+    for fragment in fragments():
+        parts.append(fragment if remaining is None else fragment[:remaining])
+        if remaining is not None:
+            remaining -= len(parts[-1])
+            if remaining == 0:
+                break
+    return "".join(parts)
 
 
 def build_prompt(
@@ -136,7 +157,9 @@ def build_prompt(
     key_values: dict | None = None,
     table_count: int = 0,
 ) -> str:
-    text = build_extraction_context(extracted_text[:max_chars], key_values, table_count)
+    text = build_extraction_context(
+        extracted_text, key_values, table_count, max_chars=max_chars
+    )
     template = BASE_PROMPT
     if document_type == DocumentType.CONTRACT:
         template = CONTRACT_PROMPT
